@@ -175,7 +175,18 @@ function commit(stage, { previous, destination, name, executable, receipt }) {
 }
 
 async function main() {
-  if (input === '--prune' && !options.length) return prune(runtimes, installations);
+  if (input === '--prune' && !options.length) {
+    const pinned = new Set();
+    if (exists(installations)) {
+      for (const file of fs.readdirSync(installations)) {
+        if (!file.endsWith('.json')) continue;
+        const saved = read(path.join(installations, file));
+        const app = path.join(applications, nameOf(saved.name, '应用名') + '.app');
+        if (exists(app)) pinned.add(saved.runtime);
+      }
+    }
+    return prune(runtimes, pinned);
+  }
   const profile = await selectProfile();
   const selection = plan(profile);
   const program = await unpackDeb(profile);

@@ -28,6 +28,8 @@ run_installer() {
 }
 
 # Reject unrecognized inputs without fetching anything.
+run_installer --prune
+[[ ! -e "$base" ]]
 print invalid > "$work/unsupported.deb"
 if run_installer "$work/unsupported.deb"; then exit 1; fi
 [[ ! -d "$base/Runtimes" ]]
@@ -69,8 +71,12 @@ exe="$current/Contents/MacOS/WorkChat"
 [[ "$(app_field "$current" CFBundleExecutable)" == WorkChat && "$(app_field "$current" CFBundleIdentifier)" == "$bundle" ]]
 [[ "$(app_field "$current" LAOHProfile)" == "$profile" && "$(<"$data/marker")" == preserve ]]
 cmp "$work/custom.icns" "$current/Contents/Resources/AppIcon.icns"
+# Keep the runtime while a moved app holds a live reference, even though
+# the original location in the installation receipt is now vacant.
+mv "$current" "$work/parked.app"
 run_installer --prune
 [[ -f "$runtime/bin/hl" ]]
+mv "$work/parked.app" "$current"
 
 # Catch collisions in Xorg's keyboard cache, abstract sockets and cleanup.
 LAOH_CHECK_HOME="$testhome" "$exe" --check-display >"$work/first.log" 2>&1 &

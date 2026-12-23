@@ -44,6 +44,9 @@ if [[ "$1" != --prune ]]; then
   export LAOH_PACKAGE_SHA256
 elif (( $# != 1 )); then
   fail "--prune 无需其他参数。"
+elif [[ ! -d "$base/Runtimes" ]]; then
+  print "当前用户没有已安装的运行环境。"
+  exit 0
 fi
 
 id=$(field "$manifest" id)
@@ -66,7 +69,7 @@ if [[ ! -d "$base/Runtimes/$id" ]]; then
   if [[ -n "${LAOH_VENDOR_DIR:-}" ]]; then
     archive="${LAOH_VENDOR_DIR:A}/${url:t}"
   else
-    /usr/bin/curl -q --fail --location --proto '=https' --proto-redir '=https' --retry 3 \
+    /usr/bin/curl -q --fail --location --proto '=https' --proto-redir '=https' --retry 3 --retry-all-errors \
       --connect-timeout 20 --speed-limit 1024 --speed-time 60 --progress-bar -o "$archive" "$url"
   fi
   [[ "$(digest "$archive")" == "$(field "$manifest" node.sha256)" ]] || fail "Node.js 下载校验失败。"
@@ -77,4 +80,9 @@ fi
 [[ -f "$node" && ! -L "$node" && "$(digest "$node")" == "$(field "$manifest" node.binarySha256)" ]] ||
   fail "共享 Node.js 组件缺失或校验失败，已停止安装。"
 /usr/bin/codesign --verify --strict "$node"
+if [[ "$1" == --prune && "$node" == "$base/Runtimes/"* ]]; then
+  # Running the maintenance command inside the runtime would pin it via lsof.
+  /bin/cp -c "$node" "$work/node"
+  node="$work/node"
+fi
 "$node" "$dir/install.mjs" "$work" "$@"

@@ -33,14 +33,15 @@ export async function download(artifacts, work, local) {
     if (url.protocol !== 'https:') throw new Error('安装包必须使用 HTTPS');
     artifact.file = path.resolve(local || work, path.basename(url.pathname));
     if (local) continue;
-    // This server advertises byte ranges. Split its large installer so a
-    // transient failure only retries the affected portion of the transfer.
-    const split = artifact.file.endsWith('.pkg');
-    const partSize = split ? Math.ceil(artifact.size / 8) : artifact.size;
+    // Both Xpra package endpoints serve byte ranges. Keep each request
+    // short even on slow links. A closed connection can return curl 18,
+    // which --retry alone does not retry. Each GET owns a regular file.
+    const partSize = url.hostname === 'xpra.org' ? 1024 * 1024 : artifact.size;
+    const split = artifact.size > partSize;
     for (let start = 0; start < artifact.size; start += partSize) {
       if (!first) args.push('--next');
       first = false;
-      args.push('--fail', '--location', '--show-error', '--retry', '3', '--connect-timeout', '20',
+      args.push('--fail', '--location', '--show-error', '--retry', '3', '--retry-all-errors', '--connect-timeout', '20',
         '--proto', '=https', '--proto-redir', '=https', '--speed-limit', '1024', '--speed-time', '60');
       const end = Math.min(start + partSize, artifact.size) - 1;
       let file = artifact.file;
@@ -53,9 +54,12 @@ export async function download(artifacts, work, local) {
     }
   }
   if (!local) {
-    console.log('正在下载 %s，共约 %d KiB', artifacts.map(p => path.basename(p.file)).join('、'),
-      Math.ceil(artifacts.reduce((n, p) => n + p.size, 0) / 1024));
-    run('/usr/bin/curl', args);
+    const bytes = artifacts.reduce((n, p) => n + p.size, 0);
+    const amount = bytes >= 2 ** 20 ? Math.ceil(bytes / 2 ** 20) + ' MiB' : Math.ceil(bytes / 1024) + ' KiB';
+    console.log('正在下载 %s，共约 %s', artifacts.map(p => path.basename(p.file)).join('、'), amount);
+    const result = spawnSync('/usr/bin/curl', args, { stdio: 'inherit' });
+    if (result.error) throw result.error;
+    if (result.status !== 0) throw new Error('组件下载失败，curl 返回 ' + (result.status ?? result.signal) + '。');
     for (const { file, target, size } of parts) {
       if (fs.statSync(file).size !== size) throw new Error('Xpra 下载分段长度不符');
       fs.appendFileSync(target, fs.readFileSync(file));
@@ -128,14 +132,8 @@ export async function prepareRuntime(manifest, runtimes, work) {
 
 // Each installed .app links the version receipt into its signed resources.
 // Even an older app left in the Trash retains a reference until it is gone.
-export function prune(runtimes, installations) {
+export function prune(runtimes, pinned) {
   if (!exists(runtimes)) return;
-  const pinned = new Set();
-  if (exists(installations)) {
-    for (const name of fs.readdirSync(installations)) {
-      if (name.endsWith('.json')) pinned.add(read(path.join(installations, name)).runtime);
-    }
-  }
   for (const item of fs.readdirSync(runtimes, { withFileTypes: true })) {
     if (!item.isDirectory() || !/^\d+\.\d+\.\d+-[a-f0-9]{16}$/.test(item.name)) continue;
     const runtime = path.join(runtimes, item.name);
