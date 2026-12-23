@@ -64,11 +64,7 @@ def package_profiles(directories, output):
         roles = profile["processRoles"]
         if not isinstance(roles, list):
             raise ValueError("Expected a list of helper process roles")
-        binaries = profile["binaries"]
-        if (not isinstance(binaries, list) or not 1 <= len(binaries) <= 64 or
-                any(not isinstance(file, str) for file in binaries) or len(set(binaries)) != len(binaries)):
-            raise ValueError("Expected one entry point and up to 63 distinct helper executables")
-        names = {"node", "main", *(f"helper{i}" for i in range(1, len(binaries)))}
+        names = {"node", "app"}
         for role in roles:
             if (not isinstance(role, str) or not re.fullmatch("[A-Za-z0-9][A-Za-z0-9._+-]{0,10}", role)
                     or role.lower() in names):
@@ -92,6 +88,10 @@ def package_profiles(directories, output):
         files = ["profile.json", *profile["files"]]
         if len(set(files)) != len(files) or not {"session.mjs", "macos/xpra-renderer.py"} <= set(files):
             raise ValueError("Duplicate profile files or missing entry points")
+        binaries = profile["binaries"]
+        if (not isinstance(binaries, list) or not binaries or
+                any(not isinstance(file, str) for file in binaries) or len(set(binaries)) != len(binaries)):
+            raise ValueError("Expected a non-empty list of distinct executable paths")
         for name in [*files, profile["programDir"], profile["icon"], *binaries]:
             if not all(re.fullmatch("[A-Za-z0-9_][A-Za-z0-9_.+-]*", p) for p in name.split("/")):
                 raise ValueError(f"Invalid relative path {name!r}")

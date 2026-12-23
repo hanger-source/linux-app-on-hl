@@ -36,9 +36,9 @@ Project binaries are signed ad hoc and have not been notarized by Apple. Apps ca
 | `--process-name` | Names the macOS executable and main process |
 | `--icon` | Uses a local `.icns` file or square `.png` image |
 
-In this example the Mac process is `Workbench` and the main Linux process is `My Desk-main`. Bundled executables listed in the profile appear as `My Desk-helper1`, `My Desk-helper2` and so on, in profile order. Instances of the same executable share a number and have different PIDs. Shared components keep names such as `My Desk-Xorg`, `My Desk-Xpra` and `My Desk-node`.
+In this example the Mac process is `Workbench`. The Linux application and its child processes share the name `My Desk-app`. Use their PIDs to tell them apart. Independently launched components have names such as `My Desk-Xorg`, `My Desk-Xpra` and `My Desk-node`.
 
-These labels leave Linux filenames and command lines unchanged. macOS limits short process names to 16 bytes, so the installer shortens long prefixes. When a Linux process runs another program, its long name updates. The short name shown by `top` still identifies the original component.
+macOS limits short process names to 16 bytes, so the installer shortens long prefixes. Some tools also show the architecture suffix added by hl, such as `(aarch64-linux)`.
 
 The profile supplies the default names. The installer extracts the default icon from your package. To rename, change the icon or upgrade, quit the app and run the installer again. Omitted options preserve the saved names and the installed icon. A stable profile ID ties the installation to its data across renames.
 

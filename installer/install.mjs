@@ -108,15 +108,10 @@ async function unpackDeb(profile) {
   fs.mkdirSync(dir);
   extractDeb(local, dir, work, ['./' + profile.programDir, './' + profile.icon]);
   const program = path.join(dir, profile.programDir);
-  // An alias of the same file cannot have two stable process roles.
-  const images = new Set();
   for (const bin of profile.binaries) {
     const file = path.join(program, bin);
-    const stat = fs.statSync(file, { bigint: true });
-    const key = stat.dev + ':' + stat.ino;
-    if (!stat.isFile() || images.has(key)) throw new Error('适配包内的程序入口无效或重复。');
+    if (!fs.statSync(file).isFile()) throw new Error('适配包内的程序入口无效。');
     fs.accessSync(file, fs.constants.X_OK);
-    images.add(key);
   }
   return program;
 }
@@ -155,9 +150,9 @@ function installHelpers(contents, runtime, { name, profile }) {
   // path via proc_pidpath, while APFS clones share the underlying data.
   const helpers = path.join(contents, 'Helpers');
   fs.mkdirSync(helpers);
-  // The Linux entry point always gets the main role, independent of its
-  // package name or ELF filename. Profiles name only auxiliary services.
-  const roles = ['node', 'main', ...profile.processRoles];
+  // The app and its descendants share one launcher. Only independently
+  // started services need additional roles from the profile.
+  const roles = ['node', 'app', ...profile.processRoles];
   if (roles.some(role => !/^[a-zA-Z0-9][a-zA-Z0-9._+-]{0,10}$/.test(role)) ||
       new Set(roles.map(role => role.toLowerCase())).size !== roles.length)
     throw new Error('适配包包含无效或重复的进程名。');
