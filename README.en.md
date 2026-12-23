@@ -46,10 +46,6 @@ Quit the application and run the new installer to update. The bundle identifier 
 - Xpra file forwarding, host URL opening, microphone and webcam channels are disabled. Other Linux apps, other WeChat packages and Intel Macs are untested.
 - The WeChat helper needs `--no-sandbox`. Xpra's parser-thread seccomp filter does not load under hl. Network access and clipboard sharing remain enabled. Read [the security notes](SECURITY.md) before use.
 
-### Importing chats after the first sign-in
-
-The desktop import screen may say your phone does not support importing chats this way. Once you have confirmed that no import or transfer is running, quit WeChat from the app menu, reopen it, sign in and try the desktop import again. This resolved one observed case without reinstalling the app or clearing any data.
-
 ## Files and runtime
 
 | Location | Contents |
