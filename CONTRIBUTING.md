@@ -15,7 +15,7 @@
 
 ## 构建
 
-使用 Apple Silicon 和 macOS 27.2 或更新版本。需要 Xcode 命令行工具、Git、含开发头文件的 Python 3.14 和 LLVM 的 `ld.lld`。若已有 Homebrew，可以运行 `brew install python@3.14 lld`。构建端不需要微信安装包、登录数据、预制的 Linux 镜像或正在运行的 Linux 系统。
+使用 Apple Silicon 和 macOS 27.2 或更新版本。需要 Xcode 命令行工具、Git、含开发头文件的 Python 3.14 和 LLVM 的 `ld.lld`。若已有 Homebrew，可以运行 `brew install python@3.14 lld`。构建不需要目标应用的安装包、用户数据、预制的 Linux 镜像或正在运行的 Linux 系统。
 
 先从目标 [Release](https://github.com/hanger-source/linux-app-on-hl/releases) 下载需要的适配包，用 `SHA256SUMS` 校验后解压到独立目录。下面假设已解压到 `~/Downloads/app-profile/`，目录根部有 `profile.json`。
 
@@ -48,19 +48,21 @@ python3.14 -B build/release.py --hl ../hyper-linux --xpra ../xpra \
 
 ## 本地验收
 
-使用自己从官方取得的受支持微信包。运行下面的检查会在临时目录安装、改名、复用运行环境、测试拒绝覆盖，并在移动应用后并发检查显示。不会登录，也不会在桌面上操作微信。检查使用本地发布附件，供应商文件按固定地址和摘要获取。若已有全部固定版本的 Node、Xpra 和 Debian 原包，可把 `LAOH_VENDOR_DIR` 指向它们所在的目录，校验仍会执行。
+从应用官方渠道获取与适配包匹配的 ARM64 deb，将下面的示例路径替换为实际路径。检查会在临时目录安装、改名、复用运行环境、测试拒绝覆盖，并在移动应用后并发检查显示。检查使用本地发布附件，供应商文件按固定地址和摘要获取。若已有全部固定版本的 Node、Xpra 和 Debian 原包，可把 `LAOH_VENDOR_DIR` 指向它们所在的目录，校验仍会执行。
 
 ```sh
-./tests/verify-install.zsh dist/local ~/Downloads/WeChatLinux_arm64.deb
+./tests/verify-install.zsh dist/local ~/Downloads/app_arm64.deb
 ```
 
-已安装的应用也可以独立执行离屏检查。自定义过名称时，替换对应路径。
+已安装的应用也可以独立执行离屏检查。将 `app` 设为实际应用路径，入口名称从应用的 `Info.plist` 读取。
 
 ```sh
-"$HOME/Applications/Linux 微信.app/Contents/MacOS/WeChat" --check-display
+app="$HOME/Applications/工作台.app"
+entry=$(/usr/bin/plutil -extract CFBundleExecutable raw -o - "$app/Contents/Info.plist")
+"$app/Contents/MacOS/$entry" --check-display
 ```
 
-检查通过时，应用菜单名称、Xpra 两端版本、Fcitx5 拼音和微信动态库解析应正常，MIT-SHM 两帧都应输出 `0 mismatches`，退出码为 0。该入口使用独立会话和临时数据，关闭剪贴板，不启动微信。真实登录、聊天、输入、图片复制、跨显示器和导入仍需独立验证。
+检查通过时，应用菜单名称、Xpra 两端版本、输入法和应用动态库解析应正常，MIT-SHM 两帧都应输出 `0 mismatches`，退出码为 0。适配脚本在离屏模式下应使用独立会话和临时数据，关闭剪贴板，不启动目标应用。还需在真实应用中验证窗口、输入、剪贴板、跨显示器行为和应用的关键操作。
 
 ## 更新和发布
 
@@ -69,4 +71,4 @@ python3.14 -B build/release.py --hl ../hyper-linux --xpra ../xpra \
 - 新软件包需要独立适配和真实验证。安装器只接受构建时收录的安装包摘要，下载后校验对应适配包的摘要。仅更新适配包不会改变共享运行库的标识。
 - 发布安装器 ZIP、项目构建的 `runtime-*.tar.xz`、每个应用的 `*-profile.tar.gz` 和 `SHA256SUMS`。保留主项目的版本标签、Fork 的固定提交和第三方许可声明。原版 Node、Xpra 和 Debian 软件包由用户直接从上游下载。核对 [第三方许可](THIRD_PARTY.md) 和 [安全说明](SECURITY.md)。
 
-提交问题时请说明系统、显示器倍率、版本和最短复现步骤。不要提交聊天截图、二维码、原始崩溃转储或个人数据。涉及尺寸问题时，请区分 Mac 逻辑点、Linux 像素、客户区和外框。
+提交问题时请说明应用及其版本、运行环境版本、系统版本和最短复现步骤。不要提交含个人信息的截图、认证材料或原始崩溃转储。涉及尺寸问题时，请给出显示器倍率，区分 Mac 逻辑点、Linux 像素、客户区和外框。

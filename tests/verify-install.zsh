@@ -61,14 +61,15 @@ print 'preserve' > "$data/marker"
 export LAOH_RELEASE_DIR="$work/profiles" LAOH_VENDOR_DIR="$work/no-downloads"
 if run_installer "$deb" --name Taken; then exit 1; fi
 [[ -d "$apps/Taken.app" && -d "$app" ]]
-label="办公 & Chat"
+label="示例 & Tools"
+process_name=Workbench
 cp "$app/Contents/Resources/AppIcon.icns" "$work/custom.icns"
-run_installer "$deb" --name "$label" --process-name WorkChat --icon "$work/custom.icns"
+run_installer "$deb" --name "$label" --process-name "$process_name" --icon "$work/custom.icns"
 current="$apps/$label.app"
-exe="$current/Contents/MacOS/WorkChat"
+exe="$current/Contents/MacOS/$process_name"
 [[ -x "$exe" && ! -e "$app" && "$runtime/runtime.json" -ef "$current/Contents/Resources/runtime.json" ]]
 [[ "$(app_field "$current" CFBundleDisplayName)" == "$label" && "$(app_field "$current" CFBundleName)" == "$label" ]]
-[[ "$(app_field "$current" CFBundleExecutable)" == WorkChat && "$(app_field "$current" CFBundleIdentifier)" == "$bundle" ]]
+[[ "$(app_field "$current" CFBundleExecutable)" == "$process_name" && "$(app_field "$current" CFBundleIdentifier)" == "$bundle" ]]
 [[ "$(app_field "$current" LAOHProfile)" == "$profile" && "$(<"$data/marker")" == preserve ]]
 cmp "$work/custom.icns" "$current/Contents/Resources/AppIcon.icns"
 # Keep the runtime while a moved app holds a live reference, even though
@@ -78,7 +79,7 @@ relocated="$work/moved/apps/$label.app"
 mv "$current" "$relocated"
 run_installer --prune
 [[ -f "$runtime/bin/hl" ]]
-exe="$relocated/Contents/MacOS/WorkChat"
+exe="$relocated/Contents/MacOS/$process_name"
 [[ "$relocated/Contents/Frameworks/libz.1.dylib" -ef "$runtime/mac/Contents/Frameworks/libz.1.dylib" ]]
 
 # Catch collisions in Xorg's keyboard cache, abstract sockets and cleanup.
@@ -93,6 +94,6 @@ wait "$first" || status_one=$?
 wait "$second" || status_two=$?
 cat "$work/first.log" "$work/second.log"
 (( status_one == 0 && status_two == 0 ))
-[[ "${observed:t}" == WorkChat ]]
+[[ "${observed:t}" == "$process_name" ]]
 print "已验证 App 名称 $label 与进程 $observed"
 print '安装、重装、数据保留、移动应用和并发离屏检查通过。'

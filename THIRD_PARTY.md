@@ -1,6 +1,6 @@
 # 第三方组件与授权
 
-[Apache-2.0](LICENSE) 覆盖本仓库的原创代码。第三方组件按各自许可提供，原有声明和源码获取义务继续适用。本项目与腾讯、Apple、Debian、Node.js、Xpra 及 hyper-linux 的上游维护者没有官方合作关系。
+[Apache-2.0](LICENSE) 覆盖本仓库的原创代码。第三方组件按各自许可提供，原有声明和源码获取义务继续适用。本项目独立维护，与应用提供方及上游组件维护者没有官方合作关系。
 
 | 组件 | 来源和用途 | 许可和源码 |
 | --- | --- | --- |
@@ -9,7 +9,7 @@
 | Xorg dummy | Debian 的 xf86-video-dummy 0.4.0，应用来自 Xpra 的 Constant DPI 和 Disconnect 补丁 | 见驱动源码中的 COPYING 和 [Xpra 打包目录](https://github.com/hanger-source/xpra/tree/linux-app-on-hl/packaging/debian/xserver-xorg-video-dummy) |
 | Debian Bookworm ARM64 | Xorg、glibc、Python、Fcitx5、libime、字体和其他运行库 | 各软件包的版权信息位于运行环境的 `root/usr/share/doc/<包名>/copyright`，通用许可文本在 `root/usr/share/common-licenses/` |
 | Node.js | 从 [nodejs.org](https://nodejs.org/en/download/archive/v22.22.3) 下载官方 Darwin ARM64 发行包 | 随发行包的 LICENSE 安装在运行环境的 `licenses/node.txt`，包含相关第三方声明 |
-| Linux 微信 | 用户从[官网](https://linux.weixin.qq.com/)取得，本机提取 | 专有软件。本仓库、安装器和运行库附件不分发微信本体、商标或图标，使用须遵守软件提供方条款 |
+| 用户提供的 Linux 应用 | 从应用官方渠道取得，在本机提取 | 应用及其图标由各自权利人授权。本项目不分发应用本体或图标，也不授予商标使用权 |
 
 ## 获取对应源码
 
@@ -18,7 +18,6 @@
 - [构建与运行输入清单](build/packages.sha256) 给出 dummy 驱动原始源码和各 Debian 软件包的下载地址及 SHA-256。驱动补丁来自固定的 Xpra 提交。构建命令见 [CONTRIBUTING.md](CONTRIBUTING.md)。
 - 安装器直接从 Debian 获取运行依赖。可按 [Debian 源包清单](build/sources.sha256) 自行下载对应的 `.dsc`、原始源码和补丁。若再分发装好的运行环境，请参阅 [Debian 分发说明](https://www.debian.org/CD/vendors/legal) 并满足各组件许可要求。
 
-
 ## English summary
 
-The Apache-2.0 grant applies to original code in this repository. Xpra retains GPL-2.0-or-later terms. Respect the relevant GPL conditions when distributing combined work. The release includes the modified Xpra Python sources and application profile scripts. See the pinned commits in [versions.json](versions.json), the [driver and package inputs](build/packages.sha256) and the [Debian source index](build/sources.sha256). The installer fetches original Node, Xpra and Debian packages directly from their publishers. Users supply WeChat under its own terms. No WeChat binaries, icons or trademark rights are distributed here.
+The Apache-2.0 grant applies to original code in this repository. Xpra retains GPL-2.0-or-later terms. Respect the relevant GPL conditions when distributing combined work. The release includes the modified Xpra Python sources and application profile scripts. See the pinned commits in [versions.json](versions.json), the [driver and package inputs](build/packages.sha256) and the [Debian source index](build/sources.sha256). The installer fetches original Node, Xpra and Debian packages directly from their publishers. Users supply applications under their respective licenses. This project does not distribute those applications or their icons, or grant trademark rights.

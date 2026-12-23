@@ -1,70 +1,82 @@
 # Linux App on HL
 
-[中文](README.md) · [Downloads](https://github.com/hanger-source/linux-app-on-hl/releases) · [Building and contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+[中文](README.md) · [Supported apps and downloads](https://github.com/hanger-source/linux-app-on-hl/releases/latest) · [Build and contribute](CONTRIBUTING.md) · [Security](SECURITY.md)
 
-Run selected Linux ARM64 desktop applications on Apple Silicon macOS. The online installer turns a supported Linux package into a Finder and Dock application. Applications sharing a runtime version use the same program files. Each session has separate processes, display sockets and data.
+Run Linux ARM64 desktop apps on an Apple Silicon Mac. **hyper-linux** runs the Linux processes. **Xpra** brings their individual windows to the macOS desktop. The installer turns a supported `.deb` into a Finder and Dock app without booting a full Linux VM.
 
-**WeChat for Linux 4.1.13.29 ARM64 is the only supported package in this release.** This independent project is unaffiliated with Tencent. You provide the software and its icon. No Linux distribution, XQuartz, Homebrew or build tools are required for installation.
+Each app has its own processes, display session and data directory. Apps using the same runtime version share the files for hl, Xorg, Xpra, the input method and the base libraries.
 
 ## Install
 
-Use an Apple Silicon Mac running macOS 27.2 or later. Development took place on macOS 27.2.1. Allow about 5 GiB for downloads, extraction and installation. Use a native terminal as a regular user.
+You need Apple Silicon, macOS 27.2 or later, a network connection and about 5 GiB of free space. Installation requires no Homebrew, XQuartz, build tools or administrator privileges.
 
-1. Download the [macOS ARM64 installer](https://github.com/hanger-source/linux-app-on-hl/releases/download/v0.1.0/linux-app-on-hl-0.1.0-macos-arm64.zip). Verify the ZIP against its entry in [SHA256SUMS](https://github.com/hanger-source/linux-app-on-hl/releases/download/v0.1.0/SHA256SUMS) and extract it. The installer fetches about 345 MiB on first use.
-2. Get the **ARM deb** from the [official WeChat site](https://linux.weixin.qq.com/). The installer matches the file's SHA-256 locally and downloads the corresponding profile from the same release. If the vendor has replaced the download, wait for a matching profile.
-3. Open Terminal and run the following, adjusting the file paths as needed.
+1. Check the supported packages, versions and limitations in the [v0.1.0 release notes](https://github.com/hanger-source/linux-app-on-hl/releases/tag/v0.1.0). Get the matching **ARM64 deb** from the application publisher. The installer accepts only package hashes listed in this release.
+2. Download the [macOS ARM64 installer](https://github.com/hanger-source/linux-app-on-hl/releases/download/v0.1.0/linux-app-on-hl-0.1.0-macos-arm64.zip). Verify the ZIP against its entry in [SHA256SUMS](https://github.com/hanger-source/linux-app-on-hl/releases/download/v0.1.0/SHA256SUMS) and extract it. The installer fetches the matching profile and runtime automatically.
+3. Open Terminal as a regular user. Replace `app_arm64.deb` below with the actual filename or drag the package into Terminal to insert its path.
 
 ```sh
 cd ~/Downloads/linux-app-on-hl-0.1.0-macos-arm64
-./install.zsh ~/Downloads/WeChatLinux_arm64.deb
+./install.zsh ~/Downloads/app_arm64.deb
 ```
 
-The installer verifies the downloads, extracts the app locally, signs the bundle and checks the display, input method and shared libraries off-screen. It does not upload the package, log in or read existing chats. Open **Linux 微信** in `~/Applications` and sign in yourself. You can then remove the installer and the original deb.
+The first install downloads about 345 MiB. The installer verifies the files, assembles the shared runtime, extracts the app and checks the display, input method and libraries off-screen. Open the new app in `~/Applications` using Finder. You can then remove the installer and the original `.deb`.
 
-On first use the installer downloads the project's compiled components and matching profile from GitHub Releases. It fetches pinned packages directly from nodejs.org, xpra.org, deb.debian.org and security.debian.org, verifies each digest and assembles the shared runtime locally. Project binaries are signed ad hoc. There is no Developer ID signature or Apple notarization. Your Mac's security policy may prevent execution.
+Project binaries are signed ad hoc and have not been notarized by Apple. Apps can use the network and exchange clipboard contents with macOS. Use trusted software and read the [security notes](SECURITY.md) before installing.
 
-## Customize or upgrade
+## Customize an app
 
 ```sh
-./install.zsh ~/Downloads/WeChatLinux_arm64.deb \
-  --name "Work Chat" --process-name WorkChat --icon ~/Pictures/chat.png
+./install.zsh ~/Downloads/app_arm64.deb \
+  --name "My Workspace" --process-name Workbench --icon ~/Pictures/app.png
 ```
 
 | Option | Effect |
 | --- | --- |
-| `--name` | Application filename, Finder name and application menu. Default is `Linux 微信` |
-| `--process-name` | macOS main executable and process name. Default is `WeChat`. Linux processes and helpers keep their own names |
-| `--icon` | Local `.icns` file or square PNG. The default icon comes from your deb |
-| `--prune` | Run `./install.zsh --prune` separately to move unused, unreferenced runtime versions to the Trash |
+| `--name` | Sets the bundle filename, Finder name and application menu title. Omit the `.app` suffix |
+| `--process-name` | Names the macOS executable and main process. Linux processes, hl and Node keep their own names |
+| `--icon` | Uses a local `.icns` file or square `.png` image |
 
-Quit the application and run the new installer to update. The bundle identifier and data directory stay fixed across upgrades and renames. Omitted name and icon options retain your previous choices. This manages a single WeChat installation per user. A different app at the same path is left untouched.
-
-## Scope and limitations
-
-- Separate macOS windows, Dock restore, Pinyin, host time zone and two-way text and image clipboard support. Tap left Shift to switch input languages.
-- Mini programs and links currently fail to open. Display changes may misplace windows. Some popovers may render incompletely.
-- Xpra file forwarding, host URL opening, microphone and webcam channels are disabled. Other Linux apps, other WeChat packages and Intel Macs are untested.
-- The WeChat helper needs `--no-sandbox`. Xpra's parser-thread seccomp filter does not load under hl. Network access and clipboard sharing remain enabled. Read [the security notes](SECURITY.md) before use.
-
-## Files and runtime
-
-| Location | Contents |
-| --- | --- |
-| `~/Applications/<app name>.app` | Native entry point, Linux WeChat, icon and application profile |
-| `~/Library/Application Support/Linux App on HL/Runtimes/<version>/` | Shared hl, Xorg, Xpra, input method, Node and Linux libraries |
-| `~/Library/Application Support/Linux App on HL/Apps/wechat/` | Private WeChat home, chats, device identity and Pinyin data |
-| `~/Library/Logs/Linux App on HL/wechat/last-failure.json` | Most recent failure summary |
-
-The guest home `/home/user` maps to `~/Library/Application Support/Linux App on HL/Apps/wechat/home/` on the Mac. The profile identifier fixes this location. Renaming the app leaves it unchanged. The installer has no custom home option.
-
-You can move the installed app from `~/Applications` to `/Applications` on the same volume. Keep the filename unchanged so the installer can update it in place if you have write access. The runtime and data belong to the installing user. Reinstall for another account or Mac. Copying only the bundle omits the runtime and user data. Quit and move the app to the Trash to uninstall. User data stays in place, and referenced runtimes are retained.
+The profile supplies the default names. The installer extracts the default icon from your package. To rename, change the icon or upgrade, quit the app and run the installer again. Omitted options preserve the saved names and the installed icon. A stable profile ID ties the installation to its data across renames.
 
 ## How it works
 
-[hyper-linux](https://github.com/hanger-source/hyper-linux/tree/linux-app-on-hl) runs Linux processes using Hypervisor.framework and translates system calls without booting a full Linux guest. Linux WeChat connects to Xorg dummy. [Xpra](https://github.com/hanger-source/xpra/tree/linux-app-on-hl) forwards individual windows over a local Unix socket to the macOS client. The main application owns AppKit menus and the Dock identity.
+```mermaid
+flowchart TB
+    subgraph linux["Linux processes · hl"]
+        direction LR
+        I["Fcitx5"] -->|D-Bus| W["Linux app"]
+        W -->|X11| X["Xorg dummy"]
+        X --> S["Xpra server"]
+    end
+    subgraph mac["macOS"]
+        direction LR
+        M["Xpra Mac client"] --> A["Windows and menus"]
+    end
+    linux <-->|Local Unix socket| mac
+```
 
-Each application profile ships exclusively as a separate `*-profile.tar.gz` release asset. It contains the package metadata, paths, naming defaults and readable startup scripts. The CLI carries a verified download index and installs the matching profile inside the generated application.
+[hyper-linux](https://github.com/hanger-source/hyper-linux/tree/linux-app-on-hl) uses Hypervisor.framework to run Linux ELF programs and translate system calls. The app connects to Xorg dummy over X11. The Linux [Xpra](https://github.com/hanger-source/xpra/tree/linux-app-on-hl) server forwards individual windows to the Mac client over a local Unix socket. The macOS app owns its menus and Dock icon.
 
-[versions.json](versions.json) pins both forks and the matching vendor packages. Each fork can track upstream independently. Branch changes have no effect on installed apps until a new combination is tested, released and installed.
+| Component | Role |
+| --- | --- |
+| [Installer](installer) | Matches the local package, verifies and installs the runtime and profile, and creates or updates the `.app` |
+| [Shared runtime](versions.json) | Pins both forks and the matching dependencies. Branch changes leave installed apps untouched |
+| [Application profiles](https://github.com/hanger-source/linux-app-on-hl/releases) | Each supported package has a separate `*-profile.tar.gz` release asset with package metadata, naming defaults, paths and session scripts |
 
-Original project code is [Apache-2.0](LICENSE). Xpra's GPL terms and third-party licenses still apply. This grant excludes WeChat, trademarks and icons. See [third-party notices](THIRD_PARTY.md).
+You supply the application. The installer fetches project components from GitHub Releases and pinned packages from Node.js, Xpra and Debian. It verifies each download and assembles the runtime locally. See the [contributor guide](CONTRIBUTING.md) for builds and new profiles.
+
+## Files and removal
+
+| Location | Contents |
+| --- | --- |
+| `~/Applications/<app name>.app` | macOS entry point, Linux application, icon and profile |
+| `~/Library/Application Support/Linux App on HL/Runtimes/<runtime ID>/` | Shared executables and dependencies |
+| `~/Library/Application Support/Linux App on HL/Apps/<profile ID>/` | Per-app data, organized by the profile |
+
+You can move an app to `/Applications` on the same volume. Keep the filename unchanged so the installer can update it in place if you have write access. Reinstall for a different Mac or user. Copying the bundle alone leaves the shared runtime and user data behind.
+
+To uninstall, quit the app and move the bundle to the Trash. User data stays in place. Run `./install.zsh --prune` from the installer directory to move idle, unreferenced runtime versions to the Trash.
+
+## License
+
+Original code in this repository is licensed under [Apache-2.0](LICENSE). Xpra and other components retain their own licenses. This grant excludes user-supplied applications, icons and trademarks. See [third-party notices](THIRD_PARTY.md).
