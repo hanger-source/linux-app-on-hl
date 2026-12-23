@@ -28,6 +28,12 @@ def prepare_forks(hl, xpra, work, runtime):
     rev = VERSIONS["hyper-linux"]["commit"]
     tree = work / "hyper-linux"
     git_tree(hl, rev, tree)
+    # Naming is a macOS app feature. Only the private release build gets
+    # these entry points. Neither the checkout nor standalone hl is changed.
+    integration = ROOT / "macos" / "hl"
+    run("/usr/bin/patch", "-f", "-F", "0", "-p1", "-i", integration / "launch.patch", cwd=tree)
+    for source in ("process_names.c", "process_names.h"):
+        shutil.copyfile(integration / source, tree / "src" / source)
     run("make", "-C", tree, "hl", "VERSION=linux-app-on-hl-" + rev[:12])
     shutil.copy2(tree / "_build/hl", bin_dir / "hl")
     shutil.copyfile(tree / "LICENSE", notices / "hyper-linux.txt")

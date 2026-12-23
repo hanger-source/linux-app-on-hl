@@ -7,6 +7,7 @@
 | 变更 | 仓库和分支 |
 | --- | --- |
 | Linux ELF、系统调用、文件与套接字语义 | [hyper-linux 的 linux-app-on-hl 分支](https://github.com/hanger-source/hyper-linux/tree/linux-app-on-hl) |
+| macOS 应用进程的名称和编号 | 本仓库的 [命名实现](macos/hl/process_names.c)和[构建补丁](macos/hl/launch.patch) |
 | 通用窗口、尺寸、焦点、浮层和剪贴板 | [xpra 的 linux-app-on-hl 分支](https://github.com/hanger-source/xpra/tree/linux-app-on-hl) |
 | 在线安装、共享运行库、Mac 入口、文件选择和 Finder | 本仓库的 `main` |
 | 应用适配、支持的包、启动流程和默认名称 | 对应 Release 的独立 `*-profile.tar.gz` 附件 |
@@ -50,9 +51,13 @@ python3.14 -B build/release.py --hl ../hyper-linux --xpra ../xpra \
 
 ### 子进程名称
 
-Linux 主程序使用 `main` 角色，启动脚本直接指定该角色，避免把包名或 `binaries` 中的文件名带到主进程名称里。辅助服务使用 `processRoles` 中的角色。
+在 `binaries` 中按顺序列出随应用安装的可执行文件，第一项是 `main`，后续最多 63 项依次对应 `helper1`、`helper2` 等。新程序追加到末尾，避免重排已有编号。同一个文件只列一次。独立启动的共享服务沿用 `processRoles` 中的名称，不能与已分配的角色重名。
 
-安装器在应用的 `Contents/Helpers` 中为每个角色创建 APFS 写时复制副本。macOS 用可执行文件名作为短名称。启动角色 `role` 时使用 `process.env.LAOH_HELPER_PREFIX + '-' + role`，在原有 hl 参数前加上 `['--host-name', process.env.LAOH_APP_NAME, role]`。前缀包含路径，应用移动后由启动器重新计算。长名称由 hl 在派生和切换程序时维护，Linux 内的命令行保持原样。
+这些参数只属于本项目打包的运行组件。`build/compile.py` 在 `git archive` 导出的临时源码上接入启动、派生和切换程序三个时机。直接在 hyper-linux 仓库编译得到的 hl 保持原有行为。
+
+启动 Linux 主程序时传入 `--host-name "$LAOH_APP_NAME" main`。每次启动按 `binaries` 的顺序读取各文件的设备号和 inode，以十进制 `--host-image 设备号:inode` 逐项传入。子进程继承这份表。通过挂载别名或 `/proc/self/exe` 再执行同一文件时，编号保持一致。未登记的程序使用实际可执行文件名。独立显示服务和离屏检查程序不传这份表。
+
+安装器在应用的 `Contents/Helpers` 中为直接启动的角色创建 APFS 写时复制副本。macOS 用可执行文件名作为短名称。启动角色 `role` 时使用 `process.env.LAOH_HELPER_PREFIX + '-' + role`，在原有参数前加上 `['--host-name', process.env.LAOH_APP_NAME, role]`。前缀包含路径，应用移动后由启动器重新计算。编号只影响长名称，Linux 内的命令行保持原样。
 
 启动器从 AppKit 读取桌面边界，给适配脚本传入以点为单位的 `LAOH_DESKTOP_WIDTH`、`LAOH_DESKTOP_HEIGHT` 和最大的 `LAOH_DESKTOP_SCALE`。适配脚本按应用需要换算像素，无需另启进程查询显示器。
 
