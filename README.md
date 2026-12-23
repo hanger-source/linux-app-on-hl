@@ -10,7 +10,7 @@
 
 需要 Apple Silicon、macOS 27.2 或更新版本和网络连接。开发时使用 macOS 27.2.1。请用普通用户在原生终端运行，给下载、解包和应用留出约 5 GiB 空间。
 
-1. 下载 [macOS ARM64 安装器](https://github.com/hanger-source/linux-app-on-hl/releases/download/v0.1.0/linux-app-on-hl-0.1.0-macos-arm64.zip)，按[发布页](https://github.com/hanger-source/linux-app-on-hl/releases/tag/v0.1.0)的 `SHA256SUMS` 核对文件，再解压。其余组件由安装器自动获取。
+1. 下载 [macOS ARM64 安装器](https://github.com/hanger-source/linux-app-on-hl/releases/download/v0.1.0/linux-app-on-hl-0.1.0-macos-arm64.zip)，按 [SHA256SUMS](https://github.com/hanger-source/linux-app-on-hl/releases/download/v0.1.0/SHA256SUMS) 中的 ZIP 条目核对文件，再解压。其余组件由安装器自动获取。
 2. 在微信官网选择 **ARM 版 → deb**。安装器在本机按文件的 SHA-256 匹配支持列表，再下载同一 Release 的独立适配包。官网换包后，只有经过验证的版本才能安装。
 3. 在终端中进入解压后的目录，运行以下命令。也可以把下载的 `.deb` 文件拖进终端填入路径。
 
@@ -45,6 +45,10 @@ cd ~/Downloads/linux-app-on-hl-0.1.0-macos-arm64
 - 小程序和链接暂时打不开。连接或切换显示器后，窗口可能偏离预期位置。部分浮层会出现绘制不完整。
 - 当前关闭文件转发、宿主 URL 打开、摄像头、麦克风等 Xpra 通道。未验证其他 Linux 应用、Intel Mac 或其他微信版本。
 - 微信辅助进程当前需要 `--no-sandbox`，Xpra 解析线程的 seccomp 过滤器在 hl 中无法生效。应用仍可联网并交换剪贴板内容。请先阅读[安全说明](SECURITY.md)，仅使用可信的软件包。
+
+### 首次登录后无法从手机导入聊天记录
+
+如果在电脑端点「从手机导入」时提示「你的手机暂不支持以这种方式导入聊天记录到电脑端」，请先确认没有正在进行的导入或传输，再从应用菜单退出微信。重新打开并登录后，再试一次「从手机导入」。在一次实测中，这样就恢复了导入，未重装或清空数据。
 
 ## 程序和数据在哪里
 
