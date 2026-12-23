@@ -62,10 +62,14 @@ def package_profiles(directories, output):
         meta = directory / "profile.json"
         profile = json.loads(meta.read_text())
         roles = profile["processRoles"]
-        if (not isinstance(roles, list) or not roles or
-                any(not isinstance(role, str) or not re.fullmatch("[A-Za-z0-9][A-Za-z0-9._+-]{0,10}", role)
-                    for role in roles) or len({"node", *(role.lower() for role in roles)}) != len(roles) + 1):
-            raise ValueError("Invalid or duplicate helper process role")
+        if not isinstance(roles, list):
+            raise ValueError("Expected a list of helper process roles")
+        names = {"node", "main"}
+        for role in roles:
+            if (not isinstance(role, str) or not re.fullmatch("[A-Za-z0-9][A-Za-z0-9._+-]{0,10}", role)
+                    or role.lower() in names):
+                raise ValueError("Invalid, reserved or duplicate helper process role")
+            names.add(role.lower())
         access = profile.get("fileAccess", [])
         if (not isinstance(access, list) or
                 any(op not in ("open", "save", "directory", "reveal") for op in access) or

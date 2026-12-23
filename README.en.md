@@ -36,7 +36,7 @@ Project binaries are signed ad hoc and have not been notarized by Apple. Apps ca
 | `--process-name` | Names the macOS executable and main process |
 | `--icon` | Uses a local `.icns` file or square `.png` image |
 
-The example launches `Workbench` with helpers such as `My Desk-Xorg`, `My Desk-Xpra` and `My Desk-node`. macOS limits short process names to 16 bytes, so the installer shortens long prefixes to keep the role visible. When a Linux child runs another program, its long process name updates. The short name shown by `top` still identifies the original helper.
+The example launches `Workbench` on macOS. The main Linux process appears as `My Desk-main`, alongside `My Desk-Xorg`, `My Desk-Xpra` and `My Desk-node`. macOS limits short process names to 16 bytes, so the installer shortens long prefixes to keep the role visible. When a Linux child runs another program, its long process name updates. The short name shown by `top` still identifies the original helper.
 
 The profile supplies the default names. The installer extracts the default icon from your package. To rename, change the icon or upgrade, quit the app and run the installer again. Omitted options preserve the saved names and the installed icon. A stable profile ID ties the installation to its data across renames.
 
