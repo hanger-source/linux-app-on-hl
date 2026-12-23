@@ -60,18 +60,18 @@ cd ~/Downloads/linux-app-on-hl-0.1.0-macos-arm64
 ## 工作原理
 
 ```mermaid
-flowchart LR
-    W[Linux 微信 ARM64] -->|X11| X[Xorg dummy]
-    I[Fcitx5 拼音] -->|D-Bus| W
-    X --> S[Xpra 服务端]
-    S <-->|本地 Unix 套接字| M[Xpra Mac 客户端]
-    M --> A[AppKit 窗口和菜单]
+flowchart TB
     subgraph linux["Linux 进程 · hl"]
-        W
-        I
-        X
-        S
+        direction LR
+        I["Fcitx5 拼音"] -->|D-Bus| W["Linux 应用"]
+        W -->|X11| X["Xorg dummy"]
+        X --> S["Xpra 服务端"]
     end
+    subgraph mac["macOS"]
+        direction LR
+        M["Xpra Mac 客户端"] --> A["AppKit 窗口和菜单"]
+    end
+    linux <-->|本地 Unix 套接字| mac
 ```
 
 [hyper-linux 分支](https://github.com/hanger-source/hyper-linux/tree/linux-app-on-hl) 使用 Hypervisor.framework 在进程级执行 Linux ELF 并转换系统调用，无需启动完整 Linux 客户机。[Xpra 分支](https://github.com/hanger-source/xpra/tree/linux-app-on-hl) 维护窗口、缩放、焦点和剪贴板适配。本仓库提供通用安装器、Mac 入口和共享运行库的构建脚本。
