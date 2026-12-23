@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 import fs from 'node:fs';
 import path from 'node:path';
+import { randomUUID } from 'node:crypto';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { parseArgs } from 'node:util';
-import { download, exists, extractDeb, linkFrameworks, prepareRuntime, prune, read, run, verify } from './runtime.mjs';
+import { download, exists, extractDeb, linkFrameworks, prepareRuntime, prune, read, run, trash, verify } from './runtime.mjs';
 
 const [work, input, ...options] = process.argv.slice(2);
 const source = import.meta.dirname;
@@ -208,11 +209,18 @@ async function main() {
   const selection = plan(profile);
   const program = await unpackDeb(profile);
   const runtime = await prepareRuntime(manifest, runtimes, work);
-  fs.mkdirSync(path.dirname(selection.destination), { recursive: true });
-  const stage = path.join(work, 'Application.app');
+  // Launching AppKit from Darwin's private temporary directory triggers
+  // sandbox extension diagnostics. Stage beside the destination instead.
+  const directory = path.dirname(selection.destination);
+  fs.mkdirSync(directory, { recursive: true });
+  const stage = path.join(directory, '.laoh-' + randomUUID() + '.app');
   fs.mkdirSync(stage);
-  assemble(stage, selection, program, runtime);
-  commit(stage, selection);
+  try {
+    assemble(stage, selection, program, runtime);
+    commit(stage, selection);
+  } finally {
+    if (exists(stage)) trash(stage);
+  }
 }
 
 try {
