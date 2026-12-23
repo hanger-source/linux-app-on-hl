@@ -13,6 +13,8 @@
 
 - 各应用使用独立的进程、数据路径和显示会话，宿主进程以同一位 macOS 用户的身份运行。hl 的 `--isolated` 和路径绑定控制 Linux 程序可以访问的目录。具体读写范围由适配脚本决定。
 - 当前发布的会话允许联网，并读取宿主的 DNS 配置、证书包和时区。安装器不修改系统代理或防火墙。
+- 适配包通过 `fileAccess` 启用文件操作。打开文件仅授予读取权限，保存会允许应用写入或替换目标。选择文件夹并同意读写后，应用可以修改和删除其中的内容。只需要一个文件时，请直接选文件。应用可以将有权读取的内容复制到自己的数据目录或通过网络发送。
+- 文件请求使用每个会话独立的 D-Bus 和本地 Unix 套接字。Finder 只接受应用私有主目录和本次选择范围内的本地文件 URI。映射记录含宿主路径，存放在临时会话目录内，应用退出后随会话目录移入废纸篓。请勿公开该目录。
 - Xorg 关闭 TCP 监听，每个会话使用独立的 X11 认证文件。Xpra 通过私有 Unix 套接字通信。当前配置关闭文件传输、远端命令和 URL 打开，允许文字和图片在应用与 macOS 之间双向复制。运行过程中请留意剪贴板上的敏感信息。
 - 当前 hl 环境无法加载 Xpra 解析线程的 seccomp 过滤器。部分适配还会以 `--no-sandbox` 启动辅助程序，详见[对应版本的说明](https://github.com/hanger-source/linux-app-on-hl/releases)。不能依靠目录隔离来安全运行不可信的程序、附件或网页。
 
@@ -25,5 +27,7 @@
 ## English summary
 
 Use trusted applications and profiles. Profile scripts run as your macOS user. The guest can access the network and exchange clipboard text and images with macOS. Per-app data directories and private display sockets limit exposure. The Xpra parser thread cannot load its seccomp filter under hl. A profile may use `--no-sandbox` for a helper process. See the [release notes](https://github.com/hanger-source/linux-app-on-hl/releases) for application-specific restrictions.
+
+Opening a file grants read access for the session. Saving can overwrite the destination. A folder grant allows changes and deletion throughout that folder. Apps may copy or transmit data they can read. Finder requests are limited to the app's private home and current selections. Session records containing host paths move to the Trash on exit.
 
 Project binaries are signed ad hoc and have not been notarized by Apple. Keep system protections enabled. Report security issues privately and remove credentials, personal data and application content from diagnostics.

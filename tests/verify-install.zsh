@@ -51,6 +51,7 @@ data="$base/Apps/$profile"
 id=$(app_field "$app" LAOHRuntime)
 runtime="$base/Runtimes/$id"
 [[ "$runtime/runtime.json" -ef "$app/Contents/Resources/runtime.json" ]]
+"${0:A:h}/verify-portal.zsh" "$runtime"
 [[ ! -e "$runtime/profile" && -d "$app/Contents/Resources/program" ]]
 [[ -f "$app/Contents/Resources/profile/session.mjs" ]]
 /usr/bin/codesign --verify --deep --strict "$app"

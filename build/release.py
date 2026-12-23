@@ -61,6 +61,11 @@ def package_profiles(directories, output):
     for directory in directories:
         meta = directory / "profile.json"
         profile = json.loads(meta.read_text())
+        access = profile.get("fileAccess", [])
+        if (not isinstance(access, list) or
+                any(op not in ("open", "save", "directory", "reveal") for op in access) or
+                len(access) != len(set(access))):
+            raise ValueError("Invalid fileAccess operations")
         digest = profile["sha256"]
         if not re.fullmatch("[0-9a-f]{64}", digest) or digest in index:
             raise ValueError("Invalid or duplicate package digest")
@@ -130,6 +135,13 @@ def build(args, work, output, cache):
     selected = packages.fetch(cache)
     runtime = work / "runtime"
     tree = native.prepare_forks(args.hl, args.xpra, work, runtime)
+    portal = runtime / "share" / "portal"
+    portal.mkdir(parents=True)
+    for name in ("session.mjs", "host.py", "guest.py", "channel.py", "documents.py"):
+        source = ROOT / "portal" / name
+        if source.suffix == ".py":
+            compile(source.read_bytes(), name, "exec")
+        shutil.copyfile(source, portal / name)
     linux.build_root(selected, work, tree, runtime)
     mac = native.VERSIONS["xpra"]["packages"][0]
     pkg = packages.download(cache, Path(mac["url"]).name, mac["sha256"], mac["url"])

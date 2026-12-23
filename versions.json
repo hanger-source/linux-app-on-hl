@@ -1,9 +1,9 @@
 {
-  "version": "0.1.0",
+  "version": "0.2.0",
   "hyper-linux": {
     "repo": "https://github.com/hanger-source/hyper-linux",
     "base": "8048a96ba0abc7e2f548da684690bf415c99214e",
-    "commit": "2fe06e91a77029a7944b142ab69f4fb1e05759b8"
+    "commit": "fd3d321939474d63b513c099c121b185de18f48a"
   },
   "xpra": {
     "repo": "https://github.com/hanger-source/xpra",

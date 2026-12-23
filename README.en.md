@@ -10,12 +10,12 @@ Each app has its own processes, display session and data directory. Apps using t
 
 You need Apple Silicon, macOS 27.2 or later, a network connection and about 5 GiB of free space. Installation requires no Homebrew, XQuartz, build tools or administrator privileges.
 
-1. Check the supported packages, versions and limitations in the [v0.1.0 release notes](https://github.com/hanger-source/linux-app-on-hl/releases/tag/v0.1.0). Get the matching **ARM64 deb** from the application publisher. The installer accepts only package hashes listed in this release.
-2. Download the [macOS ARM64 installer](https://github.com/hanger-source/linux-app-on-hl/releases/download/v0.1.0/linux-app-on-hl-0.1.0-macos-arm64.zip). Verify the ZIP against its entry in [SHA256SUMS](https://github.com/hanger-source/linux-app-on-hl/releases/download/v0.1.0/SHA256SUMS) and extract it. The installer fetches the matching profile and runtime automatically.
+1. Check the supported packages, versions and limitations in the [v0.2.0 release notes](https://github.com/hanger-source/linux-app-on-hl/releases/tag/v0.2.0). Get the matching **ARM64 deb** from the application publisher. The installer accepts only package hashes listed in this release.
+2. Download the [macOS ARM64 installer](https://github.com/hanger-source/linux-app-on-hl/releases/download/v0.2.0/linux-app-on-hl-0.2.0-macos-arm64.zip). Verify the ZIP against its entry in [SHA256SUMS](https://github.com/hanger-source/linux-app-on-hl/releases/download/v0.2.0/SHA256SUMS) and extract it. The installer fetches the matching profile and runtime automatically.
 3. Open Terminal as a regular user. Replace `app_arm64.deb` below with the actual filename or drag the package into Terminal to insert its path.
 
 ```sh
-cd ~/Downloads/linux-app-on-hl-0.1.0-macos-arm64
+cd ~/Downloads/linux-app-on-hl-0.2.0-macos-arm64
 ./install.zsh ~/Downloads/app_arm64.deb
 ```
 
@@ -38,6 +38,18 @@ Project binaries are signed ad hoc and have not been notarized by Apple. Apps ca
 
 The profile supplies the default names. The installer extracts the default icon from your package. To rename, change the icon or upgrade, quit the app and run the installer again. Omitted options preserve the saved names and the installed icon. A stable profile ID ties the installation to its data across renames.
 
+## Using Mac file panels
+
+Profiles can enable [native file dialogs](portal) and Finder integration. Availability depends on the Linux interface used by each action in the app. Custom file browsers keep their own UI.
+
+| Selection | Access granted for this session |
+| --- | --- |
+| Open one or more files | Read the selected files only. Other files in the same folder stay private |
+| Save a file | Create or replace the chosen file |
+| Allow access to a folder | Read, write and delete files and subfolders inside the chosen folder |
+
+Changes affect the original files. Guest paths expire when you quit the app, so you may need to select files again. Copies saved in the app's own data directory remain available.
+
 ## How it works
 
 ```mermaid
@@ -47,10 +59,12 @@ flowchart TB
         I["Fcitx5"] -->|D-Bus| W["Linux app"]
         W -->|X11| X["Xorg dummy"]
         X --> S["Xpra server"]
+        W -->|D-Bus| F["File chooser and file manager"]
     end
     subgraph mac["macOS"]
         direction LR
         M["Xpra Mac client"] --> A["Windows and menus"]
+        M --> P["Open and save panels, Finder"]
     end
     linux <-->|Local Unix socket| mac
 ```
@@ -61,6 +75,7 @@ flowchart TB
 | --- | --- |
 | [Installer](installer) | Matches the local package, verifies and installs the runtime and profile, and creates or updates the `.app` |
 | [Shared runtime](versions.json) | Pins both forks and the matching dependencies. Branch changes leave installed apps untouched |
+| [File integration](portal) | Handles XDG FileChooser and FileManager1 requests with grants scoped to the current app and session |
 | [Application profiles](https://github.com/hanger-source/linux-app-on-hl/releases) | Each supported package has a separate `*-profile.tar.gz` release asset with package metadata, naming defaults, paths and session scripts |
 
 You supply the application. The installer fetches project components from GitHub Releases and pinned packages from Node.js, Xpra and Debian. It verifies each download and assembles the runtime locally. See the [contributor guide](CONTRIBUTING.md) for builds and new profiles.

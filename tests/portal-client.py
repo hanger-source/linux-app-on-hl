@@ -1,0 +1,129 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Run inside hl, with only the application's binds and its private session bus."""
+import ctypes as C
+import os
+from pathlib import Path
+import subprocess
+import time
+from urllib.parse import unquote, urlsplit
+
+from gi.repository import Gio, GLib
+
+BUS = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+PORTAL = "org.freedesktop.portal.Desktop"
+PATH = "/org/freedesktop/portal/desktop"
+CHOOSER = "org.freedesktop.portal.FileChooser"
+REQUEST = "org.freedesktop.portal.Request"
+MANAGER = "org.freedesktop.FileManager1"
+
+
+def call(dest, path, interface, method, signature, args):
+    return BUS.call_sync(dest, path, interface, method, GLib.Variant(signature, args),
+                         None, Gio.DBusCallFlags.NONE, 5000, None).unpack()
+
+
+def choose(label, **options):
+    handle = PATH + "/request/" + BUS.get_unique_name()[1:].replace(".", "_") + "/" + label
+    loop = GLib.MainLoop()
+    replies = []
+
+    def response(*args):
+        replies.append(args[-1].unpack())
+        loop.quit()
+
+    sub = BUS.signal_subscribe(None, REQUEST, "Response", handle, None, 0, response)
+    try:
+        method = "SaveFile" if label == "save" else "OpenFile"
+        options["handle_token"] = GLib.Variant("s", label)
+        assert call(PORTAL, PATH, CHOOSER, method, "(ssa{sv})", ("", label, options)) == (handle,)
+        if label == "close":
+            call(PORTAL, handle, REQUEST, "Close", "()", ())
+            return
+        loop.run()  # The host enforces a deadline on the entire client.
+        status, results = replies[0]
+        if label == "cancel":
+            assert status == 1 and not results
+            return
+        assert status == 0
+        assert all(uri.startswith("file:///run/doc/") for uri in results["uris"])
+        return [Path(unquote(urlsplit(uri).path)) for uri in results["uris"]]
+    finally:
+        BUS.signal_unsubscribe(sub)
+
+
+def show(uris, method="ShowItems"):
+    call(MANAGER, "/org/freedesktop/FileManager1", MANAGER, method, "(ass)", (uris, ""))
+
+
+def gtk_open():
+    # The runtime ships GTK 3 without the optional Gtk introspection data.
+    gtk = C.CDLL("libgtk-3.so.0")
+    assert gtk.gtk_init_check(None, None)
+    gtk.gtk_file_chooser_native_new.restype = C.c_void_p
+    gtk.gtk_file_chooser_native_new.argtypes = (C.c_char_p, C.c_void_p, C.c_int, C.c_char_p, C.c_char_p)
+    gtk.gtk_file_chooser_get_filename.restype = C.c_char_p
+    gtk.gtk_native_dialog_destroy.restype = None
+    dialog = C.c_void_p(gtk.gtk_file_chooser_native_new(b"gtk", None, 0, None, None))
+    try:
+        assert gtk.gtk_native_dialog_run(dialog) == -3  # GTK_RESPONSE_ACCEPT
+        return Path(gtk.gtk_file_chooser_get_filename(dialog).decode())
+    finally:
+        gtk.gtk_native_dialog_destroy(dialog)
+
+
+deadline = time.monotonic() + 10
+while call("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus",
+           "NameHasOwner", "(s)", (PORTAL,)) != (True,):
+    if time.monotonic() > deadline:
+        raise TimeoutError("FileChooser was not registered")
+    time.sleep(.02)
+assert call(PORTAL, PATH, "org.freedesktop.DBus.Properties", "Get", "(ss)", (CHOOSER, "version")) == (3,)
+assert not Path("/run/sockets/files").exists()
+assert not Path("/run/doc/grants").exists()
+first, second = choose("multiple", multiple=GLib.Variant("b", True),
+                       filters=GLib.Variant("a(sa(us))", [("Text", [(0, "*.txt")])]))
+assert first.read_text() == "一" and second.read_text() == "二"
+subprocess.run(["/usr/bin/python3.11", "-c", "import sys; assert open(sys.argv[1]).read() == '一'", first],
+               check=True, timeout=5)
+assert not (first.parent / "other").exists() and not os.access(first, os.W_OK)
+with first.open() as f:
+    for action in (lambda: first.write_text("changed"), lambda: os.fchmod(f.fileno(), 0o777),
+                   lambda: os.close(os.open(first, os.O_RDONLY | os.O_TRUNC))):
+        try:
+            action()
+        except OSError:
+            continue
+        raise AssertionError("OpenFile permitted a mutation")
+
+output, = choose("save", current_name=GLib.Variant("s", "报告.txt"))
+assert not output.exists() and os.access(output.parent, os.W_OK)
+output.write_text("one")
+temp = output.with_name("staged")
+temp.write_text("two")
+os.replace(temp, output)
+assert output.read_text() == "two"
+
+folder, = choose("directory", directory=GLib.Variant("b", True))
+assert not (folder / "out").exists()
+fd = os.open(folder, os.O_RDONLY | os.O_DIRECTORY)
+try:
+    assert os.stat("inside", dir_fd=fd).st_size == 5
+finally:
+    os.close(fd)
+(folder / "added").write_text("created")
+choose("cancel")
+choose("close")
+show([first.as_uri(), second.as_uri()])
+show(["file:///home/user/example"])
+show([folder.as_uri()], "ShowFolders")
+print("Checking five rejected Finder requests", flush=True)
+for uri in ("file:///etc/passwd", "https://invalid.test", "file:///home/user/../etc/passwd",
+            "file:///home/user/out", (folder / "out").as_uri()):
+    try:
+        show([uri])
+    except GLib.Error as error:
+        assert "AccessDenied" in str(error), error
+    else:
+        raise AssertionError("Unexpected Finder access")
+assert gtk_open() == first
+BUS.close_sync(None)

@@ -137,19 +137,24 @@ function extractLinux(packages, root, work) {
   if (fs.readlinkSync(path.join(root, 'bin/sh')) !== 'dash') throw new Error('Debian /bin/sh 不匹配。');
 }
 
-function compileSchemas(stage, work) {
+function buildDesktopCaches(stage, work) {
   const root = path.join(stage, 'root');
-  const schemas = '/usr/share/glib-2.0/schemas';
   const arch = 'aarch64-linux-gnu';
-  execFileSync(path.join(stage, 'bin/hl'), ['--sysroot', root, '--isolated', '--bind', root + ':/:ro',
-    '--bind', root + schemas + ':' + schemas, '--guest-cwd', '/',
-    path.join(root, 'usr/lib', arch, 'glib-2.0/glib-compile-schemas'), schemas], {
-    env: { PATH: '/usr/bin:/bin', HL_SKIP_TRAP_MEMORY: '1', HL_GUEST_LANG: 'C.UTF-8',
-      LD_LIBRARY_PATH: '/lib/' + arch + ':/usr/lib/' + arch },
-    cwd: work, stdio: 'inherit', timeout: 30000,
-  });
-  if (!fs.statSync(path.join(root, schemas, 'gschemas.compiled')).isFile())
-    throw new Error('GLib schemas 未生成。');
+  // Extracting debs skips maintainer triggers. GTK constructs its icon
+  // widgets even when FileChooserNative delegates the dialog to a portal.
+  for (const [tool, directory, output] of [
+    ['/usr/lib/' + arch + '/glib-2.0/glib-compile-schemas', '/usr/share/glib-2.0/schemas', 'gschemas.compiled'],
+    ['/usr/bin/update-mime-database', '/usr/share/mime', 'mime.cache'],
+  ]) {
+    execFileSync(path.join(stage, 'bin/hl'), ['--sysroot', root, '--isolated', '--bind', root + ':/:ro',
+      '--bind', root + directory + ':' + directory, '--guest-cwd', '/', path.join(root, tool), directory], {
+      env: { PATH: '/usr/bin:/bin', HL_SKIP_TRAP_MEMORY: '1', HL_GUEST_LANG: 'C.UTF-8',
+        LD_LIBRARY_PATH: '/lib/' + arch + ':/usr/lib/' + arch },
+      cwd: work, stdio: 'inherit', timeout: 30000,
+    });
+    const result = fs.lstatSync(path.join(root, directory, output));
+    if (!result.isFile() || !result.size) throw new Error(output + ' 未生成。');
+  }
 }
 
 function installXpra(stage, packages, work) {
@@ -217,7 +222,7 @@ export async function prepareRuntime(manifest, runtimes, work) {
   installXpra(stage, xpra.packages, work);
   for (const program of ['node', 'hl', 'windows.dylib'])
     run('/usr/bin/codesign', ['--verify', '--strict', path.join(stage, 'bin', program)]);
-  compileSchemas(stage, work);
+  buildDesktopCaches(stage, work);
   fs.writeFileSync(path.join(stage, marker), JSON.stringify({
     id: manifest.id, archive: archive.sha256,
   }) + '\n', { flag: 'wx' });
