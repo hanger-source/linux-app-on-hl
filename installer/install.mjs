@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 import fs from 'node:fs';
 import path from 'node:path';
-import { randomUUID } from 'node:crypto';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { parseArgs } from 'node:util';
-import { download, exists, extractDeb, prepareRuntime, prune, read, run, trash, verify } from './runtime.mjs';
+import { download, exists, extractDeb, linkFrameworks, prepareRuntime, prune, read, run, verify } from './runtime.mjs';
 
 const [work, input, ...options] = process.argv.slice(2);
 const source = import.meta.dirname;
@@ -47,6 +46,24 @@ async function selectProfile() {
   return profile;
 }
 
+function installedApp(saved) {
+  if (!saved) return null;
+  const filename = nameOf(saved.name, '应用名') + '.app';
+  const local = path.join(applications, filename);
+  const system = path.join('/Applications', filename);
+  // Finder moves preserve the hard link. An unrelated same-name app, even
+  // one installed by another macOS user, must never be adopted for updates.
+  if (!/^\d+\.\d+\.\d+-[0-9a-f]{16}$/.test(saved.runtime)) throw new Error('安装记录的运行版本无效。');
+  const stat = file => fs.lstatSync(file, { throwIfNoEntry: false, bigint: true });
+  const expected = stat(path.join(runtimes, saved.runtime, 'runtime.json'));
+  const found = stat(system)?.isDirectory() ? stat(path.join(system, 'Contents/Resources/runtime.json')) : null;
+  if (expected?.isFile() && found?.isFile() && expected.dev === found.dev && expected.ino === found.ino) {
+    if (exists(local)) throw new Error('两个应用程序目录都有同名应用，无法确定更新目标。');
+    return system;
+  }
+  return exists(local) ? local : null;
+}
+
 function plan(profile) {
   const { values } = parseArgs({ args: options, options: {
     name: { type: 'string' }, 'process-name': { type: 'string' }, icon: { type: 'string' },
@@ -56,15 +73,15 @@ function plan(profile) {
   const saved = exists(receipt) ? read(receipt) : null;
   const name = nameOf(values.name ?? saved?.name ?? profile.defaultName, '应用名');
   const executable = nameOf(values['process-name'] ?? saved?.executable ?? profile.defaultExecutable, '进程名');
-  const destination = path.join(applications, name + '.app');
-  const last = saved && path.join(applications, nameOf(saved.name, '应用名') + '.app');
-  const previous = last && exists(last) ? last : null;
+  const previous = installedApp(saved);
+  const destination = path.join(previous ? path.dirname(previous) : applications, name + '.app');
   if (previous) {
     const plist = path.join(previous, 'Contents/Info.plist');
     if (!fs.lstatSync(previous).isDirectory() || field(plist, 'CFBundleIdentifier') !== bundle ||
         field(plist, 'LAOHRuntime') !== saved.runtime)
       throw new Error('原路径指向其他程序，已停止更新。');
     checkIdle(previous);
+    fs.accessSync(path.dirname(previous), fs.constants.W_OK);
   }
   if (exists(destination) && (!previous || fs.realpathSync(destination) !== fs.realpathSync(previous)))
     throw new Error('已有同名应用，未覆盖。请用 --name 指定其他名称。');
@@ -141,6 +158,7 @@ function assemble(app, plan, program, runtime) {
   };
   execFileSync('/usr/bin/plutil', ['-convert', 'xml1', '-o', info, '-'], { input: JSON.stringify(metadata) });
   fs.linkSync(path.join(runtime, 'runtime.json'), path.join(resources, 'runtime.json'));
+  linkFrameworks(runtime, contents);
   fs.renameSync(profileDir, path.join(resources, 'profile'));
   fs.renameSync(program, path.join(resources, 'program'));
   makeIcon(plan, path.join(resources, 'AppIcon.icns'));
@@ -181,8 +199,7 @@ async function main() {
       for (const file of fs.readdirSync(installations)) {
         if (!file.endsWith('.json')) continue;
         const saved = read(path.join(installations, file));
-        const app = path.join(applications, nameOf(saved.name, '应用名') + '.app');
-        if (exists(app)) pinned.add(saved.runtime);
+        if (installedApp(saved)) pinned.add(saved.runtime);
       }
     }
     return prune(runtimes, pinned);
@@ -191,17 +208,11 @@ async function main() {
   const selection = plan(profile);
   const program = await unpackDeb(profile);
   const runtime = await prepareRuntime(manifest, runtimes, work);
-  fs.mkdirSync(applications, { recursive: true });
-  // The staged bundle is a sibling of the final one, so the signed RPATH
-  // resolves to the real shared frameworks during the pre-install test.
-  const stage = path.join(applications, '.laoh-' + randomUUID() + '.app');
+  fs.mkdirSync(path.dirname(selection.destination), { recursive: true });
+  const stage = path.join(work, 'Application.app');
   fs.mkdirSync(stage);
-  try {
-    assemble(stage, selection, program, runtime);
-    commit(stage, selection);
-  } finally {
-    if (exists(stage)) trash(stage);
-  }
+  assemble(stage, selection, program, runtime);
+  commit(stage, selection);
 }
 
 try {

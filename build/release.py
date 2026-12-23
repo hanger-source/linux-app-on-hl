@@ -38,45 +38,20 @@ def add_file(archive, source, name):
 
 
 def pack_runtime(runtime, output):
-    # Use relative Linux links, including Debian's absolute fonts and
-    # Python links. A link in the extracted tree must stay inside its root.
-    inodes = {}
+    # The guest filesystem is assembled on the user's Mac. This archive
+    # contains our build outputs, source overlays, configuration and notices.
     with tarfile.open(output, "x:xz", preset=4) as archive:
         for file in sorted(runtime.rglob("*")):
             name = str(file.relative_to(runtime))
             if file.is_symlink():
-                anchor = runtime / "root"
-                target = file.readlink()
-                if target.is_absolute():
-                    target = anchor / target.relative_to("/")
-                else:
-                    target = Path(os.path.normpath(file.parent / target))
-                if not file.is_relative_to(anchor) or not target.is_relative_to(anchor):
-                    raise ValueError(f"链接超出 Linux 根目录 {name}")
-                link = tarfile.TarInfo(name)
-                link.type = tarfile.SYMTYPE
-                link.linkname = os.path.relpath(target, file.parent)
-                link.mode = 0o777
-                archive.addfile(link)
-            elif file.is_dir():
+                raise ValueError(f"Unexpected link in runtime {name}")
+            if file.is_dir():
                 directory = tarfile.TarInfo(name)
                 directory.type = tarfile.DIRTYPE
                 directory.mode = 0o755
                 archive.addfile(directory)
             else:
-                # Mesa exposes many driver names for a single shared object.
-                stat = file.stat()
-                key = (stat.st_dev, stat.st_ino)
-                if stat.st_nlink > 1 and key in inodes:
-                    link = tarfile.TarInfo(name)
-                    link.type = tarfile.LNKTYPE
-                    link.linkname = inodes[key]
-                    link.mode = 0o755 if os.access(file, os.X_OK) else 0o644
-                    archive.addfile(link)
-                else:
-                    add_file(archive, file, name)
-                    if stat.st_nlink > 1:
-                        inodes[key] = name
+                add_file(archive, file, name)
 
 
 def package_profiles(directories, output):
@@ -115,10 +90,10 @@ def package_profiles(directories, output):
     return index
 
 
-def make_installer(work, output, archive, profiles):
+def make_installer(work, output, archive, profiles, debian):
     manifest = {
         "version": VERSION, "archive": describe(archive),
-        "node": native.VERSIONS["node"], "xpra": native.VERSIONS["xpra"],
+        "node": native.VERSIONS["node"], "xpra": native.VERSIONS["xpra"], "debian": debian,
     }
     digest = hashlib.sha256(json.dumps(manifest, sort_keys=True).encode()).hexdigest()
     manifest["id"] = VERSION + "-" + digest[:16]
@@ -126,7 +101,7 @@ def make_installer(work, output, archive, profiles):
     name = f"linux-app-on-hl-{VERSION}-macos-arm64"
     stage = work / name
     stage.mkdir()
-    native.launcher(stage / "launcher", manifest["id"])
+    native.launcher(stage / "launcher")
     (stage / "release.json").write_text(json.dumps(manifest, indent=2) + "\n")
     for item in ("install.zsh", "install.mjs", "runtime.mjs"):
         shutil.copyfile(ROOT / "installer" / item, stage / item)
@@ -140,23 +115,14 @@ def make_installer(work, output, archive, profiles):
     print("安装器固定运行版本", manifest["id"], flush=True)
 
 
-def source_archives(hl, xpra, cache, work, output):
-    print("正在核对 Debian 对应源码", flush=True)
-    files = packages.fetch(cache / "sources", "sources")
-    with tarfile.open(output / f"debian-{VERSION}-sources.tar", "x") as archive:
-        for file in files:
-            add_file(archive, file, "debian/" + file.name)
-        add_file(archive, ROOT / "build/sources.sha256", "debian/sources.sha256")
-    with tarfile.open(output / f"components-{VERSION}-sources.tar.gz", "x:gz") as archive:
-        for name, repo in (("hyper-linux", hl), ("xpra", xpra)):
-            ref = native.VERSIONS[name]["commit"]
-            archive_file = work / (name + ".tar")
-            linux.run("git", "-C", repo, "archive", "--prefix=" + name + "/", "-o", archive_file, ref)
-            add_file(archive, archive_file, name + "-" + ref + ".tar")
-        dummy = next(n for n in packages.manifest() if n.endswith(".orig.tar.gz"))
-        driver = packages.download(cache, dummy, *packages.manifest()[dummy])
-        add_file(archive, driver, driver.name)
-        add_file(archive, ROOT / "versions.json", "versions.json")
+def debian_inputs(selected):
+    locked = packages.manifest()
+    inputs = []
+    for package in selected:
+        if package.suffix == ".deb" and package.name.split("_")[0] not in linux.HEADERS:
+            digest, url = locked[package.name]
+            inputs.append({"url": url, "sha256": digest, "size": package.stat().st_size})
+    return inputs
 
 
 def build(args, work, output, cache):
@@ -169,11 +135,9 @@ def build(args, work, output, cache):
     pkg = packages.download(cache, Path(mac["url"]).name, mac["sha256"], mac["url"])
     native.macos(runtime, pkg, work)
     archive = output / f"runtime-{VERSION}-macos-arm64.tar.xz"
-    print("正在压缩共享运行环境", flush=True)
+    print("正在打包本项目构建的运行组件", flush=True)
     pack_runtime(runtime, archive)
-    make_installer(work, output, archive, profiles)
-    if args.sources:
-        source_archives(args.hl, args.xpra, cache, work, output)
+    make_installer(work, output, archive, profiles, debian_inputs(selected))
     with (output / "SHA256SUMS").open("x") as sums:
         for file in sorted(output.iterdir()):
             if file.name != "SHA256SUMS":
@@ -188,7 +152,6 @@ def main():
                         help="Unpacked release profile directory (repeat for each supported package)")
     parser.add_argument("--output", type=Path, required=True, help="New directory for release assets")
     parser.add_argument("--cache", type=Path, help="Reuse verified input packages in this directory")
-    parser.add_argument("--sources", action="store_true", help="Include corresponding sources for distribution")
     args = parser.parse_args()
     if sys.version_info[:2] != (3, 14) or os.uname().machine != "arm64" or os.uname().sysname != "Darwin":
         parser.error("Use Python 3.14 on Apple Silicon macOS")

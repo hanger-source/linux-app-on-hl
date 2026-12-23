@@ -73,10 +73,13 @@ exe="$current/Contents/MacOS/WorkChat"
 cmp "$work/custom.icns" "$current/Contents/Resources/AppIcon.icns"
 # Keep the runtime while a moved app holds a live reference, even though
 # the original location in the installation receipt is now vacant.
-mv "$current" "$work/parked.app"
+mkdir -p "$work/moved/apps"
+relocated="$work/moved/apps/$label.app"
+mv "$current" "$relocated"
 run_installer --prune
 [[ -f "$runtime/bin/hl" ]]
-mv "$work/parked.app" "$current"
+exe="$relocated/Contents/MacOS/WorkChat"
+[[ "$relocated/Contents/Frameworks/libz.1.dylib" -ef "$runtime/mac/Contents/Frameworks/libz.1.dylib" ]]
 
 # Catch collisions in Xorg's keyboard cache, abstract sockets and cleanup.
 LAOH_CHECK_HOME="$testhome" "$exe" --check-display >"$work/first.log" 2>&1 &
@@ -92,4 +95,4 @@ cat "$work/first.log" "$work/second.log"
 (( status_one == 0 && status_two == 0 ))
 [[ "${observed:t}" == WorkChat ]]
 print "已验证 App 名称 $label 与进程 $observed"
-print '安装、重装、数据保留和并发离屏检查通过。'
+print '安装、重装、数据保留、移动应用和并发离屏检查通过。'

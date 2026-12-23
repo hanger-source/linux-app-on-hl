@@ -13,14 +13,12 @@
 
 ## 获取对应源码
 
-每个公开版本的 [GitHub Release](https://github.com/hanger-source/linux-app-on-hl/releases) 同时提供以下材料，普通安装不需要下载源码。
+- [主仓库](https://github.com/hanger-source/linux-app-on-hl/releases)的版本标签提供安装器、原生入口、窗口宿主和构建脚本。每个 `*-profile.tar.gz` 附件单独提供应用适配的脚本和配置，按原许可分发。
+- [versions.json](versions.json) 中的两个 commit 对应本版 hl 和 Xpra 的完整源码。`runtime-*.tar.xz` 提供编译好的 hl、窗口宿主、dummy 驱动和离屏检查程序，同时包含修改过的 Xpra Python 源文件、配置和许可声明。
+- [构建与运行输入清单](build/packages.sha256) 给出 dummy 驱动原始源码和各 Debian 软件包的下载地址及 SHA-256。驱动补丁来自固定的 Xpra 提交。构建命令见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+- 安装器直接从 Debian 获取运行依赖。可按 [Debian 源包清单](build/sources.sha256) 自行下载对应的 `.dsc`、原始源码和补丁。若再分发装好的运行环境，请参阅 [Debian 分发说明](https://www.debian.org/CD/vendors/legal) 并满足各组件许可要求。
 
-- 主仓库对应版本的 Source code 包含安装器、原生入口、窗口宿主和构建脚本。
-- `*-profile.tar.gz` 附件单独提供应用适配的脚本源码与配置，不含应用程序或图标。自有代码使用 Apache-2.0，与 Xpra 结合的分发仍需遵守相应的 GPL 条件。
-- `components-<version>-sources.tar.gz` 包含两个 Fork 的对应 Git 源码归档、版本清单和 dummy 驱动原始源码。驱动补丁在其中的 Xpra 归档内。代码与构建命令见 [CONTRIBUTING.md](CONTRIBUTING.md)。
-- `debian-<version>-sources.tar` 包含 Debian 运行库对应的 `.dsc`、上游源码、Debian 补丁和随附签名文件。每个源包在同一目录中，可用 Debian 的 `dpkg-source -x <包名>.dsc` 解开。参见 [Debian 分发说明](https://www.debian.org/CD/vendors/legal)。
-- [二进制输入](build/packages.sha256)、[Debian 源包](build/sources.sha256) 和 [Fork 提交](versions.json) 均按版本固定。Release 的 `SHA256SUMS` 用于核对附件。
 
 ## English summary
 
-The Apache-2.0 grant applies to original code in this repository. Xpra retains GPL-2.0-or-later terms. Respect the relevant GPL conditions when distributing combined work. The same release provides the project source, both fork snapshots, the original dummy driver source, the patches and corresponding Debian source packages. Node and the original Xpra packages come directly from their publishers. Users supply WeChat under its own terms. No WeChat binaries, icons or trademark rights are distributed here.
+The Apache-2.0 grant applies to original code in this repository. Xpra retains GPL-2.0-or-later terms. Respect the relevant GPL conditions when distributing combined work. The release includes the modified Xpra Python sources and application profile scripts. See the pinned commits in [versions.json](versions.json), the [driver and package inputs](build/packages.sha256) and the [Debian source index](build/sources.sha256). The installer fetches original Node, Xpra and Debian packages directly from their publishers. Users supply WeChat under its own terms. No WeChat binaries, icons or trademark rights are distributed here.

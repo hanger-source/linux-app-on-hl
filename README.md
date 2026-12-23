@@ -10,7 +10,7 @@
 
 需要 Apple Silicon、macOS 27.2 或更新版本和网络连接。开发时使用 macOS 27.2.1。请用普通用户在原生终端运行，给下载、解包和应用留出约 5 GiB 空间。
 
-1. 从 [Releases](https://github.com/hanger-source/linux-app-on-hl/releases) 下载 `linux-app-on-hl-0.1.0-macos-arm64.zip`，按该版本的 `SHA256SUMS` 核对文件，再解压。运行库和对应源码是独立附件，安装器会自动获取所需组件。
+1. 下载 [macOS ARM64 安装器](https://github.com/hanger-source/linux-app-on-hl/releases/download/v0.1.0/linux-app-on-hl-0.1.0-macos-arm64.zip)，按[发布页](https://github.com/hanger-source/linux-app-on-hl/releases/tag/v0.1.0)的 `SHA256SUMS` 核对文件，再解压。其余组件由安装器自动获取。
 2. 在微信官网选择 **ARM 版 → deb**。安装器在本机按文件的 SHA-256 匹配支持列表，再下载同一 Release 的独立适配包。官网换包后，只有经过验证的版本才能安装。
 3. 在终端中进入解压后的目录，运行以下命令。也可以把下载的 `.deb` 文件拖进终端填入路径。
 
@@ -19,9 +19,9 @@ cd ~/Downloads/linux-app-on-hl-0.1.0-macos-arm64
 ./install.zsh ~/Downloads/WeChatLinux_arm64.deb
 ```
 
-首次安装约下载 331 MiB。安装器显示进度，校验文件，在本机提取微信和图标，签名并离屏检查显示、拼音和动态库。它不会上传安装包、登录或读取现有聊天数据。完成后，从 Finder 的 **前往 → 个人 → 应用程序** 打开刚生成的应用，自行确认登录。之后可移走原始 `.deb` 和安装器。
+首次安装约下载 345 MiB。安装器从 GitHub Releases 获取本项目的运行组件和适配包，从 nodejs.org、xpra.org、deb.debian.org 和 security.debian.org 直接下载固定版本的依赖。安装器显示进度，逐包校验后在本机组装共享环境、提取微信和图标、签名并离屏检查显示、拼音和动态库。
 
-首次安装会访问 GitHub Releases、nodejs.org 和 xpra.org。可执行组件使用本地签名，项目尚未取得 Developer ID 签名或 Apple 公证。受管理的 Mac 可能限制运行，请遵守设备策略。
+安装器不会上传安装包、登录或读取现有聊天数据。完成后，从 Finder 的 **前往 → 个人 → 应用程序** 打开刚生成的应用，自行确认登录。之后可移走原始 `.deb` 和安装器。可执行组件使用本地签名，项目尚未取得 Developer ID 签名或 Apple 公证。受管理的 Mac 可能限制运行，请遵守设备策略。
 
 ## 自定义名称和图标
 
@@ -57,7 +57,7 @@ cd ~/Downloads/linux-app-on-hl-0.1.0-macos-arm64
 
 微信看到的 `/home/user` 对应 Mac 上的 `~/Library/Application Support/Linux App on HL/Apps/wechat/home/`。目录由适配包的固定标识决定。当前安装器不提供自定义数据位置的参数。改名不会迁移数据，也不会创建第二份账号环境。
 
-请把应用留在当前用户的 `~/Applications`。入口按这个位置查找共享框架。换 Mac 时请在目标机器重新安装，单独拷贝 `.app` 无法带走运行库或聊天记录。卸载时退出应用，把 `.app` 移入废纸篓。安装器保留用户数据，也会保留仍被旧应用引用的运行库。
+应用默认装在 `~/Applications`，可以在同一磁盘上移到 `/Applications`。请保留原文件名，安装器会在有写权限时原地更新。共享环境和数据仍属于安装时的 macOS 用户。换用户或换 Mac 时请重新安装，单独拷贝 `.app` 无法带走运行库或聊天记录。卸载时退出应用，把 `.app` 移入废纸篓。安装器保留用户数据，也会保留仍被旧应用引用的运行库。
 
 ## 工作原理
 

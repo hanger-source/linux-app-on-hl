@@ -85,9 +85,8 @@ def macos(runtime, mac_package, work):
     sign(lib)
 
 
-def launcher(output, runtime_id):
-    # dyld also consults the main executable's LC_RPATH when Python loads
-    # extensions such as binascii.so. The install root is ~/Applications.
-    search = "@executable_path/../../../../Library/Application Support/Linux App on HL/Runtimes"
-    run(*FLAGS, ROOT / "macos/entry.m", f"-Wl,-rpath,{search}/{runtime_id}/mac/Contents/Frameworks", "-o", output)
+def launcher(output):
+    # Python extension dependencies use the main executable's runpath.
+    # The installer hard-links the matching runtime libraries into the bundle.
+    run(*FLAGS, ROOT / "macos/entry.m", "-Wl,-rpath,@executable_path/../Frameworks", "-o", output)
     sign(output)

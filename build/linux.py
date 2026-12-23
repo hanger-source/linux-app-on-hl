@@ -1,7 +1,6 @@
-"""Build the read-only ARM64 Linux userspace. No postinst scripts or private images."""
+"""Build only the guest components and configuration maintained here."""
 
 from pathlib import Path
-import os
 import shutil
 import subprocess
 
@@ -26,35 +25,10 @@ def extract_deb(package, destination, *members):
             raise RuntimeError(f"读取 {package.name} 的负载失败")
 
 
-def extract(packages, work):
-    root = work / "root"
-    headers = work / "headers"
-    locales = work / "locales"
-    for directory in (root, headers, locales):
-        directory.mkdir()
-    for package in packages:
-        name = package.name.split("_")[0]
-        if package.suffix != ".deb":
-            continue
-        if name in HEADERS:
-            extract_deb(package, headers)
-        elif name == "base-files":
-            extract_deb(package, root, "./usr/share/common-licenses")
-        elif name == "locales-all":
-            # LC_* entries can be links to another locale in this package.
-            extract_deb(package, locales)
-            for locale in ("zh_CN.utf8", "en_US.utf8"):
-                path = Path("usr/lib/locale") / locale
-                shutil.copytree(locales / path, root / path)
-            shutil.copytree(locales / "usr/share/doc/locales-all", root / "usr/share/doc/locales-all")
-        else:
-            extract_deb(package, root)
-
+def prepare_root(root):
     for directory in ("home/user", "dev/shm", "run", "tmp", "var/lib/dbus", "etc/X11",
                       "opt", "etc/ssl/certs", "usr/lib/xorg/modules/drivers"):
         (root / directory).mkdir(parents=True, exist_ok=True)
-    if (root / "bin/sh").readlink() != Path("dash"):
-        raise RuntimeError("Debian /bin/sh 没有指向 dash")
     (root / "etc/passwd").write_text("root:x:0:0:root:/root:/bin/sh\nuser:x:1000:1000::/home/user:/bin/sh\n")
     (root / "etc/group").write_text("root:x:0:\nuser:x:1000:\n")
     (root / "etc/hosts").write_text("127.0.0.1 localhost\n::1 localhost\n")
@@ -62,7 +36,6 @@ def extract(packages, work):
     (root / "etc/profile").write_text("export PATH=/usr/bin:/bin\n")
     (root / "etc/os-release").write_text('ID=debian\nVERSION_ID="12"\nVERSION_CODENAME=bookworm\n')
     shutil.copyfile(ROOT / "guest/xorg-dummy.conf", root / "etc/X11/xorg.conf")
-    return root, headers
 
 
 def build_driver(source, xpra, root, headers, work):
@@ -83,7 +56,7 @@ def build_driver(source, xpra, root, headers, work):
     run("ld.lld", "-shared", "--soname=dummy_drv.so", "-o",
         root / "usr/lib/xorg/modules/drivers/dummy_drv.so", *objects)
     doc = root / "usr/share/doc/xserver-xorg-video-dummy"
-    doc.mkdir()
+    doc.mkdir(parents=True)
     shutil.copyfile(driver / "COPYING", doc / "copyright")
 
 
@@ -96,27 +69,20 @@ def build_display_test(root, output, work):
         root / "lib" / ARCH / "libc.so.6", "-o", output)
 
 
-def compile_schemas(root, hl, work):
-    # Package triggers are not run. Generate the cache using the guest's GLib.
-    schemas = "/usr/share/glib-2.0/schemas"
-    run(hl, "--sysroot", root, "--isolated", "--bind", f"{root}:/:ro",
-        "--bind", f"{root}{schemas}:{schemas}", "--guest-cwd", "/",
-        root / "usr/lib" / ARCH / "glib-2.0/glib-compile-schemas", schemas,
-        env={"PATH": "/usr/bin:/bin", "HL_SKIP_TRAP_MEMORY": "1", "HL_GUEST_LANG": "C.UTF-8",
-             "LD_LIBRARY_PATH": f"/lib/{ARCH}:/usr/lib/{ARCH}"}, cwd=work)
-    if not (root / schemas[1:] / "gschemas.compiled").is_file():
-        raise RuntimeError("GLib schemas 未生成")
-
-
 def build_root(packages, work, xpra, runtime):
-    print("正在提取 Debian 运行库和构建用头文件", flush=True)
-    # The enclosing workspace is private. Preserve guest read/execute modes.
-    previous = os.umask(0o022)
-    try:
-        root, headers = extract(packages, work)
-    finally:
-        os.umask(previous)
+    # The linker and compiler need a small sysroot. Neither build inputs nor
+    # vendor binary packages go into the release archive.
+    headers = work / "headers"
+    libraries = work / "libraries"
+    headers.mkdir()
+    libraries.mkdir()
+    for package in packages:
+        name = package.name.split("_")[0]
+        if name in HEADERS:
+            extract_deb(package, headers)
+        elif name in {"libc6", "libxcb1", "libxcb-shm0"}:
+            extract_deb(package, libraries)
+    root = runtime / "root"
+    prepare_root(root)
     build_driver(next(p for p in packages if p.name.endswith(".orig.tar.gz")), xpra, root, headers, work)
-    build_display_test(root, runtime / "bin/check-guest-mitshm", work)
-    compile_schemas(root, runtime / "bin/hl", work)
-    root.rename(runtime / "root")
+    build_display_test(libraries, runtime / "bin/check-guest-mitshm", work)

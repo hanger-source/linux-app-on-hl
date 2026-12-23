@@ -24,7 +24,7 @@ export function extractDeb(file, dest, work, members = []) {
   run('/usr/bin/tar', ['-xf', path.join(payload, 'data.tar.xz'), '--no-same-owner', '-C', dest, ...members]);
 }
 
-export async function download(artifacts, work, local) {
+export async function download(artifacts, work, local, group) {
   const parts = [];
   const args = ['-q', '--parallel', '--parallel-max', '6', '--fail-early'];
   let first = true;
@@ -56,10 +56,14 @@ export async function download(artifacts, work, local) {
   if (!local) {
     const bytes = artifacts.reduce((n, p) => n + p.size, 0);
     const amount = bytes >= 2 ** 20 ? Math.ceil(bytes / 2 ** 20) + ' MiB' : Math.ceil(bytes / 1024) + ' KiB';
-    console.log('正在下载 %s，共约 %s', artifacts.map(p => path.basename(p.file)).join('、'), amount);
+    console.log('正在下载 %s，共约 %s', group || artifacts.map(p => path.basename(p.file)).join('、'), amount);
     const result = spawnSync('/usr/bin/curl', args, { stdio: 'inherit' });
     if (result.error) throw result.error;
-    if (result.status !== 0) throw new Error('组件下载失败，curl 返回 ' + (result.status ?? result.signal) + '。');
+    if (result.status !== 0) {
+      const missing = artifacts.find(p => !exists(p.file) || fs.statSync(p.file).size !== p.size);
+      const name = missing ? path.basename(missing.file) : '组件';
+      throw new Error(name + ' 下载未完成，curl 返回 ' + (result.status ?? result.signal) + '。');
+    }
     for (const { file, target, size } of parts) {
       if (fs.statSync(file).size !== size) throw new Error('Xpra 下载分段长度不符');
       fs.appendFileSync(target, fs.readFileSync(file));
@@ -67,8 +71,85 @@ export async function download(artifacts, work, local) {
   }
   for (const item of artifacts) {
     await verify(item.file, item.sha256);
-    console.log('已校验', path.basename(item.file));
+    if (!group) console.log('已校验', path.basename(item.file));
   }
+  if (group) console.log('已校验', group);
+}
+
+// Keep the runpath inside the bundle. Hard links share the runtime's
+// actual library files and stay valid when Finder moves the application.
+export function linkFrameworks(runtime, contents) {
+  const source = path.join(runtime, 'mac/Contents/Frameworks');
+  const target = path.join(contents, 'Frameworks');
+  fs.mkdirSync(target);
+  for (const item of fs.readdirSync(source, { withFileTypes: true })) {
+    if (!item.name.endsWith('.dylib')) continue;
+    const file = path.join(source, item.name);
+    const dest = path.join(target, item.name);
+    if (item.isFile()) {
+      fs.linkSync(file, dest);
+    } else if (item.isSymbolicLink()) {
+      const link = fs.readlinkSync(file);
+      if (link !== path.basename(link) || !link.endsWith('.dylib'))
+        throw new Error('框架链接指向包外 ' + item.name);
+      fs.symlinkSync(link, dest);
+    }
+  }
+}
+
+// Interpret absolute Linux symlinks within the guest, including when a
+// host tool reads the unpacked tree. Never traverse symlinked directories.
+function localizeLinks(root) {
+  for (const item of fs.readdirSync(root, { recursive: true, withFileTypes: true })) {
+    if (!item.isSymbolicLink()) continue;
+    const file = path.join(item.parentPath, item.name);
+    const link = fs.readlinkSync(file);
+    const absolute = path.isAbsolute(link);
+    const target = absolute ? path.join(root, path.normalize(link)) : path.resolve(item.parentPath, link);
+    if (target !== root && !target.startsWith(root + path.sep))
+      throw new Error('链接超出 Linux 根目录 ' + path.relative(root, file));
+    if (absolute) {
+      fs.symlinkSync(path.relative(item.parentPath, target) || '.', file + '.laoh');
+      fs.renameSync(file + '.laoh', file);
+    }
+  }
+}
+
+function extractLinux(packages, root, work) {
+  fs.mkdirSync(root);
+  for (const item of packages) {
+    const name = path.basename(item.file).split('_')[0];
+    if (name === 'base-files') {
+      extractDeb(item.file, root, work, ['./usr/share/common-licenses']);
+    } else if (name === 'locales-all') {
+      const locales = path.join(work, 'locales');
+      fs.mkdirSync(locales);
+      extractDeb(item.file, locales, work);
+      localizeLinks(locales);
+      // LC_* files can link into locales we don't install.
+      for (const name of ['usr/lib/locale/zh_CN.utf8', 'usr/lib/locale/en_US.utf8', 'usr/share/doc/locales-all'])
+        fs.cpSync(path.join(locales, name), path.join(root, name), { recursive: true, dereference: true });
+    } else {
+      extractDeb(item.file, root, work);
+    }
+  }
+  localizeLinks(root);
+  if (fs.readlinkSync(path.join(root, 'bin/sh')) !== 'dash') throw new Error('Debian /bin/sh 不匹配。');
+}
+
+function compileSchemas(stage, work) {
+  const root = path.join(stage, 'root');
+  const schemas = '/usr/share/glib-2.0/schemas';
+  const arch = 'aarch64-linux-gnu';
+  execFileSync(path.join(stage, 'bin/hl'), ['--sysroot', root, '--isolated', '--bind', root + ':/:ro',
+    '--bind', root + schemas + ':' + schemas, '--guest-cwd', '/',
+    path.join(root, 'usr/lib', arch, 'glib-2.0/glib-compile-schemas'), schemas], {
+    env: { PATH: '/usr/bin:/bin', HL_SKIP_TRAP_MEMORY: '1', HL_GUEST_LANG: 'C.UTF-8',
+      LD_LIBRARY_PATH: '/lib/' + arch + ':/usr/lib/' + arch },
+    cwd: work, stdio: 'inherit', timeout: 30000,
+  });
+  if (!fs.statSync(path.join(root, schemas, 'gschemas.compiled')).isFile())
+    throw new Error('GLib schemas 未生成。');
 }
 
 function installXpra(stage, packages, work) {
@@ -111,18 +192,32 @@ export async function prepareRuntime(manifest, runtimes, work) {
       run('/usr/bin/codesign', ['--verify', '--strict', path.join(dest, 'bin', program)]);
     return dest;
   }
-  const { archive, xpra } = manifest;
+  const { archive, xpra, debian } = manifest;
   await download([archive], work, process.env.LAOH_RELEASE_DIR);
   await download(xpra.packages, work, process.env.LAOH_VENDOR_DIR);
+  // Bound curl's argument list and keep progress readable for large sets.
+  for (let offset = 0; offset < debian.length; offset += 40) {
+    const batch = debian.slice(offset, offset + 40);
+    const group = 'Debian ' + (offset + 1) + '–' + (offset + batch.length) + '/' + debian.length;
+    await download(batch, work, process.env.LAOH_VENDOR_DIR, group);
+  }
   const stage = path.join(work, 'runtime');
   fs.mkdirSync(stage);
   console.log('正在组装共享运行环境', manifest.id);
-  run('/usr/bin/tar', ['-xf', archive.file, '--no-same-owner', '-C', stage]);
+  // The workspace is private. Preserve guest read and execute permissions.
+  const previous = process.umask(0o022);
+  try {
+    extractLinux(debian, path.join(stage, 'root'), work);
+    run('/usr/bin/tar', ['-xf', archive.file, '--no-same-owner', '-C', stage]);
+  } finally {
+    process.umask(previous);
+  }
   fs.copyFileSync(process.execPath, path.join(stage, 'bin/node'));
   fs.copyFileSync(path.resolve(process.execPath, '../../LICENSE'), path.join(stage, 'licenses/node.txt'));
   installXpra(stage, xpra.packages, work);
   for (const program of ['node', 'hl', 'windows.dylib'])
     run('/usr/bin/codesign', ['--verify', '--strict', path.join(stage, 'bin', program)]);
+  compileSchemas(stage, work);
   fs.writeFileSync(path.join(stage, marker), JSON.stringify({
     id: manifest.id, archive: archive.sha256,
   }) + '\n', { flag: 'wx' });

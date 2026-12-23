@@ -17,7 +17,8 @@ Linux App on HL · Apple Silicon
 
 仅支持本次 Release 列出的 ARM64 deb。根据本地校验结果自动下载对应适配包。
 --name 设置 App 和菜单名。--process-name 设置 Mac 入口名。图标可用 .icns 或正方形 .png。
-安装到 ~/Applications，重装保留用户数据。--prune 将不再被引用的运行版本移入废纸篓。
+默认安装到 ~/Applications。移到 /Applications 后可原地更新，重装保留用户数据。
+--prune 将不再被引用的运行版本移入废纸篓。
 USAGE
   exit 0
 fi
