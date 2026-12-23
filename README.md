@@ -66,7 +66,7 @@ flowchart LR
     X --> S[Xpra 服务端]
     S <-->|本地 Unix 套接字| M[Xpra Mac 客户端]
     M --> A[AppKit 窗口和菜单]
-    subgraph Linux 进程 · hl
+    subgraph linux["Linux 进程 · hl"]
         W
         I
         X
