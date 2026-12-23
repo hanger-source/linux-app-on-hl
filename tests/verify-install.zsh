@@ -84,11 +84,34 @@ exe="$relocated/Contents/MacOS/$process_name"
 [[ "$relocated/Contents/Frameworks/libz.1.dylib" -ef "$runtime/mac/Contents/Frameworks/libz.1.dylib" ]]
 
 # Catch collisions in Xorg's keyboard cache, abstract sockets and cleanup.
+observe_helpers() {
+  local pid=$1 prefix=$2 session names
+  # The named node process is a direct child of the chosen app, so a
+  # matching process in another display session cannot satisfy the check.
+  for attempt in {1..100}; do
+    kill -0 "$pid" 2>/dev/null || return 1
+    session=$(/usr/bin/pgrep -P "$pid" -x "$prefix-node" || true)
+    if [[ -n "$session" ]]; then
+      names=$(/bin/ps -ww -axo ppid=,comm= | /usr/bin/awk -v parent="$session" '
+        $1 == parent { sub(/^[[:space:]]*[[:digit:]]+[[:space:]]+/, ""); print }
+      ')
+      if [[ "$names" == *"$label-Xorg"* && "$names" == *"$label-Xpra"* ]]; then
+        print -r -- "$prefix-node / $label-Xorg / $label-Xpra"
+        return 0
+      fi
+    fi
+    /bin/sleep 0.1
+  done
+  return 1
+}
+prefix=$(app_field "$relocated" LAOHHelperPrefix)
+[[ -n "$prefix" && "$label" == "$prefix"* ]]
 LAOH_CHECK_HOME="$testhome" "$exe" --check-display >"$work/first.log" 2>&1 &
 first=$!
 LAOH_CHECK_HOME="$testhome" "$exe" --check-display >"$work/second.log" 2>&1 &
 second=$!
 observed=$(/bin/ps -p "$first" -o comm=)
+helpers=$(observe_helpers "$first" "$prefix") || helpers=
 status_one=0
 status_two=0
 wait "$first" || status_one=$?
@@ -96,5 +119,6 @@ wait "$second" || status_two=$?
 cat "$work/first.log" "$work/second.log"
 (( status_one == 0 && status_two == 0 ))
 [[ "${observed:t}" == "$process_name" ]]
-print "已验证 App 名称 $label 与进程 $observed"
+[[ -n "$helpers" ]] || { print -u2 '未观察到本次应用的具名子进程'; exit 1; }
+print "已验证应用 $label，主进程 $process_name，子进程 $helpers"
 print '安装、重装、数据保留、移动应用和并发离屏检查通过。'

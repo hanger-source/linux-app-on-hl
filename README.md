@@ -10,12 +10,12 @@
 
 需要 Apple Silicon、macOS 27.2 或更新版本、网络连接和约 5 GiB 可用空间。安装时无需 Homebrew、XQuartz、编译工具或管理员权限。
 
-1. 查看 [v0.2.0 发布页](https://github.com/hanger-source/linux-app-on-hl/releases/tag/v0.2.0)列出的应用、版本和已知限制，从应用官方渠道获取对应的 **ARM64 deb**。安装器只接受清单中 SHA-256 匹配的软件包。
-2. 下载同一发布页的 [macOS ARM64 安装器](https://github.com/hanger-source/linux-app-on-hl/releases/download/v0.2.0/linux-app-on-hl-0.2.0-macos-arm64.zip)，按 [SHA256SUMS](https://github.com/hanger-source/linux-app-on-hl/releases/download/v0.2.0/SHA256SUMS) 的 ZIP 条目核对后解压。运行组件和适配包会自动下载。
+1. 查看 [v0.2.1 发布页](https://github.com/hanger-source/linux-app-on-hl/releases/tag/v0.2.1)列出的应用、版本和已知限制，从应用官方渠道获取对应的 **ARM64 deb**。安装器只接受清单中 SHA-256 匹配的软件包。
+2. 下载同一发布页的 [macOS ARM64 安装器](https://github.com/hanger-source/linux-app-on-hl/releases/download/v0.2.1/linux-app-on-hl-0.2.1-macos-arm64.zip)，按 [SHA256SUMS](https://github.com/hanger-source/linux-app-on-hl/releases/download/v0.2.1/SHA256SUMS) 的 ZIP 条目核对后解压。运行组件和适配包会自动下载。
 3. 用普通用户打开终端，执行以下命令。将示例中的 `app_arm64.deb` 换成实际文件名，也可以把文件拖入终端填入路径。
 
 ```sh
-cd ~/Downloads/linux-app-on-hl-0.2.0-macos-arm64
+cd ~/Downloads/linux-app-on-hl-0.2.1-macos-arm64
 ./install.zsh ~/Downloads/app_arm64.deb
 ```
 
@@ -32,9 +32,11 @@ cd ~/Downloads/linux-app-on-hl-0.2.0-macos-arm64
 
 | 参数 | 作用 |
 | --- | --- |
-| `--name` | 指定应用文件名、Finder 显示名和应用菜单名，无需加 `.app` |
-| `--process-name` | 指定 macOS 入口可执行文件和主进程名。Linux 子进程、hl 和 Node 保留各自的名称 |
+| `--name` | 指定应用文件名、Finder 和菜单显示名，以及子进程的名称前缀。无需加 `.app` |
+| `--process-name` | 指定 macOS 入口可执行文件和主进程名 |
 | `--icon` | 使用本地 `.icns` 或正方形 `.png` 文件 |
+
+上例的主进程是 `Workbench`，子进程包括 `工作台-Xorg`、`工作台-Xpra` 和 `工作台-node`。macOS 短进程名最多 16 字节，长应用名会缩短以保留组件名。Linux 子进程切换程序时，系统长名称会更新，`top` 的短名称仍对应启动时的组件。
 
 首次安装时，默认名称来自适配包，图标来自应用安装包。要改名、换图标或升级，请先退出应用，再运行安装器。省略的选项沿用已保存的名称和现有图标。安装器按应用标识管理安装记录，改名不会创建第二份数据。
 

@@ -42,10 +42,17 @@ python3.14 -B build/release.py --hl ../hyper-linux --xpra ../xpra \
 | `sha256`、`package`、`architecture`、`version` | 本地包匹配和 Debian control 字段校验，目前要求 ARM64 和 xz 压缩 |
 | `defaultName`、`defaultExecutable`、`macVersion`、`macBuild` | 首装名称默认值和 macOS 版本字段 |
 | `programDir`、`icon`、`binaries` | deb 中的程序目录、PNG 图标路径，以及相对于程序目录的可执行文件列表 |
+| `processRoles` | 通过 hl 直接启动的组件名，例如 `Xorg` 和 `Xpra`。每个名称限 1 至 11 个 ASCII 字符，以字母或数字开头，可含 `._+-`，忽略大小写后须唯一。安装器负责保留的 `node` 入口 |
 | `files` | 适配包内的相对路径列表，包含 `session.mjs`、`macos/xpra-renderer.py` 及所需脚本和配置 |
 | `fileAccess` | 可选的文件操作列表，按需选用 `open`、`save`、`directory`、`reveal`，省略或空数组表示关闭 |
 
 入口和脚本间的通信见 [macos/windows.m](macos/windows.m)。适配脚本通过 `LAOH_RUNTIME`、`LAOH_PROFILE`、`LAOH_DATA_ROOT` 和 `LAOH_APP_NAME` 获取当前环境。程序位于适配目录旁的 `program/`。适配脚本以当前用户身份执行，构建前请审阅全部内容。
+
+### 子进程名称
+
+安装器在应用的 `Contents/Helpers` 中为每个角色创建 APFS 写时复制副本。macOS 用可执行文件名作为短名称。启动角色 `role` 时使用 `process.env.LAOH_HELPER_PREFIX + '-' + role`，在原有 hl 参数前加上 `['--host-name', process.env.LAOH_APP_NAME, role]`。前缀包含路径，应用移动后由启动器重新计算。长名称由 hl 在派生和切换程序时维护，Linux 内的命令行保持原样。
+
+启动器从 AppKit 读取桌面边界，给适配脚本传入以点为单位的 `LAOH_DESKTOP_WIDTH`、`LAOH_DESKTOP_HEIGHT` 和最大的 `LAOH_DESKTOP_SCALE`。适配脚本按应用需要换算像素，无需另启进程查询显示器。
 
 ### 接入原生文件面板
 

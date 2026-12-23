@@ -140,6 +140,32 @@ function makeIcon(plan, dest) {
   run('/usr/bin/iconutil', ['-c', 'icns', '-o', dest, dir]);
 }
 
+function installHelpers(contents, runtime, { name, profile }) {
+  // macOS derives the short process name from the executable at spawn.
+  // Give each role a separate vnode. Hard links can report another role's
+  // path via proc_pidpath, while APFS clones share the underlying data.
+  const helpers = path.join(contents, 'Helpers');
+  fs.mkdirSync(helpers);
+  const roles = ['node', ...profile.processRoles];
+  if (roles.some(role => !/^[a-zA-Z0-9][a-zA-Z0-9._+-]{0,10}$/.test(role)) ||
+      new Set(roles.map(role => role.toLowerCase())).size !== roles.length)
+    throw new Error('适配包包含无效或重复的进程名。');
+  // Keep the role visible within Darwin's 16-byte p_comm, even for a
+  // multibyte display name. The long process title uses the full name.
+  const limit = 16 - 1 - Math.max(...roles.map(role => role.length));
+  let prefix = '';
+  for (const ch of name) {
+    if (Buffer.byteLength(prefix + ch) > limit) break;
+    prefix += ch;
+  }
+  prefix = prefix.trimEnd();
+  for (const role of roles) {
+    const program = path.join(runtime, 'bin', role === 'node' ? 'node' : 'hl');
+    run('/bin/cp', ['-c', program, path.join(helpers, prefix + '-' + role)]);
+  }
+  return prefix;
+}
+
 function assemble(app, plan, program, runtime) {
   const contents = path.join(app, 'Contents');
   const resources = path.join(contents, 'Resources');
@@ -151,6 +177,7 @@ function assemble(app, plan, program, runtime) {
   fs.chmodSync(executable, 0o755);
   const metadata = {
     CFBundleIdentifier: plan.bundle, LAOHProfile: plan.profile.id, LAOHRuntime: manifest.id,
+    LAOHHelperPrefix: installHelpers(contents, runtime, plan),
     CFBundleDisplayName: plan.name, CFBundleName: plan.name, CFBundleExecutable: plan.executable,
     CFBundlePackageType: 'APPL', CFBundleIconFile: 'AppIcon.icns', CFBundleInfoDictionaryVersion: '6.0',
     CFBundleShortVersionString: plan.profile.macVersion, CFBundleVersion: plan.profile.macBuild,

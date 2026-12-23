@@ -10,12 +10,12 @@ Each app has its own processes, display session and data directory. Apps using t
 
 You need Apple Silicon, macOS 27.2 or later, a network connection and about 5 GiB of free space. Installation requires no Homebrew, XQuartz, build tools or administrator privileges.
 
-1. Check the supported packages, versions and limitations in the [v0.2.0 release notes](https://github.com/hanger-source/linux-app-on-hl/releases/tag/v0.2.0). Get the matching **ARM64 deb** from the application publisher. The installer accepts only package hashes listed in this release.
-2. Download the [macOS ARM64 installer](https://github.com/hanger-source/linux-app-on-hl/releases/download/v0.2.0/linux-app-on-hl-0.2.0-macos-arm64.zip). Verify the ZIP against its entry in [SHA256SUMS](https://github.com/hanger-source/linux-app-on-hl/releases/download/v0.2.0/SHA256SUMS) and extract it. The installer fetches the matching profile and runtime automatically.
+1. Check the supported packages, versions and limitations in the [v0.2.1 release notes](https://github.com/hanger-source/linux-app-on-hl/releases/tag/v0.2.1). Get the matching **ARM64 deb** from the application publisher. The installer accepts only package hashes listed in this release.
+2. Download the [macOS ARM64 installer](https://github.com/hanger-source/linux-app-on-hl/releases/download/v0.2.1/linux-app-on-hl-0.2.1-macos-arm64.zip). Verify the ZIP against its entry in [SHA256SUMS](https://github.com/hanger-source/linux-app-on-hl/releases/download/v0.2.1/SHA256SUMS) and extract it. The installer fetches the matching profile and runtime automatically.
 3. Open Terminal as a regular user. Replace `app_arm64.deb` below with the actual filename or drag the package into Terminal to insert its path.
 
 ```sh
-cd ~/Downloads/linux-app-on-hl-0.2.0-macos-arm64
+cd ~/Downloads/linux-app-on-hl-0.2.1-macos-arm64
 ./install.zsh ~/Downloads/app_arm64.deb
 ```
 
@@ -27,14 +27,16 @@ Project binaries are signed ad hoc and have not been notarized by Apple. Apps ca
 
 ```sh
 ./install.zsh ~/Downloads/app_arm64.deb \
-  --name "My Workspace" --process-name Workbench --icon ~/Pictures/app.png
+  --name "My Desk" --process-name Workbench --icon ~/Pictures/app.png
 ```
 
 | Option | Effect |
 | --- | --- |
-| `--name` | Sets the bundle filename, Finder name and application menu title. Omit the `.app` suffix |
-| `--process-name` | Names the macOS executable and main process. Linux processes, hl and Node keep their own names |
+| `--name` | Sets the bundle filename, Finder name, application menu title and child process prefix. Omit the `.app` suffix |
+| `--process-name` | Names the macOS executable and main process |
 | `--icon` | Uses a local `.icns` file or square `.png` image |
+
+The example launches `Workbench` with helpers such as `My Desk-Xorg`, `My Desk-Xpra` and `My Desk-node`. macOS limits short process names to 16 bytes, so the installer shortens long prefixes to keep the role visible. When a Linux child runs another program, its long process name updates. The short name shown by `top` still identifies the original helper.
 
 The profile supplies the default names. The installer extracts the default icon from your package. To rename, change the icon or upgrade, quit the app and run the installer again. Omitted options preserve the saved names and the installed icon. A stable profile ID ties the installation to its data across renames.
 

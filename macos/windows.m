@@ -57,19 +57,38 @@ static NSDictionary *launchMessage(NSFileHandle *reader) {
 }
 
 static NSDictionary *startSession(NSTask *task, NSPipe *client, NSString *resources, NSString *runtime, BOOL check) {
+    // AppKit already knows the desktop bounds. Avoid starting another
+    // Python process just to query NSScreen before the renderer attaches.
+    NSArray<NSScreen *> *screens = NSScreen.screens;
+    if (!screens.count) {
+        NSLog(@"无法读取 macOS 显示器配置");
+        return nil;
+    }
+    NSRect desktop = screens.firstObject.frame;
+    CGFloat scale = 1;
+    for (NSScreen *screen in screens) {
+        desktop = NSUnionRect(desktop, screen.frame);
+        scale = MAX(scale, screen.backingScaleFactor);
+    }
     NSString *project = [resources stringByAppendingPathComponent:@"profile"];
     NSString *bin = [runtime stringByAppendingPathComponent:@"bin"];
     NSString *path = [bin stringByAppendingString:@":/usr/bin:/bin:/usr/sbin:/sbin"];
-    task.executableURL = [NSURL fileURLWithPath:[bin stringByAppendingPathComponent:@"node"]];
+    NSBundle *bundle = NSBundle.mainBundle;
+    NSString *helpers = [bundle.bundlePath stringByAppendingPathComponent:@"Contents/Helpers"];
+    NSString *prefix = [helpers stringByAppendingPathComponent:[bundle objectForInfoDictionaryKey:@"LAOHHelperPrefix"]];
+    task.executableURL = [NSURL fileURLWithPath:[prefix stringByAppendingString:@"-node"]];
     task.currentDirectoryURL = [NSURL fileURLWithPath:project];
     task.arguments = check ? @[@"session.mjs", @"--check-display"] : @[@"session.mjs"];
-    NSBundle *bundle = NSBundle.mainBundle;
     NSString *appID = [bundle objectForInfoDictionaryKey:@"LAOHProfile"];
     NSString *base = [NSHomeDirectory() stringByAppendingPathComponent:@"Library/Application Support/Linux App on HL/Apps"];
     NSMutableDictionary *environment = [@{
         @"HOME": NSHomeDirectory(), @"TMPDIR": NSTemporaryDirectory(),
         @"PATH": path, @"USER": NSUserName(), @"LANG": @"zh_CN.UTF-8", @"LAOH_RUNTIME": runtime,
         @"LAOH_APP_NAME": [bundle objectForInfoDictionaryKey:@"CFBundleDisplayName"],
+        @"LAOH_HELPER_PREFIX": prefix,
+        @"LAOH_DESKTOP_WIDTH": @(NSWidth(desktop)).stringValue,
+        @"LAOH_DESKTOP_HEIGHT": @(NSHeight(desktop)).stringValue,
+        @"LAOH_DESKTOP_SCALE": @(scale).stringValue,
         @"LAOH_PROFILE": appID, @"LAOH_DATA_ROOT": [base stringByAppendingPathComponent:appID]
     } mutableCopy];
     if ([NSProcessInfo.processInfo.environment[@"LAOH_TRACE_RESIZE"] isEqualToString:@"1"])
