@@ -19,7 +19,7 @@ cd ~/Downloads/linux-app-on-hl-0.1.0-macos-arm64
 ./install.zsh ~/Downloads/WeChatLinux_arm64.deb
 ```
 
-安装器显示下载进度，校验文件，在本机提取微信和图标，签名并离屏检查显示、拼音和动态库。它不会上传安装包、登录或读取现有聊天数据。完成后，从 Finder 的 **前往 → 个人 → 应用程序** 打开 **Linux 微信**，自行确认登录。之后可移走原始 `.deb` 和安装器。
+首次安装约下载 331 MiB。安装器显示进度，校验文件，在本机提取微信和图标，签名并离屏检查显示、拼音和动态库。它不会上传安装包、登录或读取现有聊天数据。完成后，从 Finder 的 **前往 → 个人 → 应用程序** 打开刚生成的应用，自行确认登录。之后可移走原始 `.deb` 和安装器。
 
 首次安装会访问 GitHub Releases、nodejs.org 和 xpra.org。可执行组件使用本地签名，项目尚未取得 Developer ID 签名或 Apple 公证。受管理的 Mac 可能限制运行，请遵守设备策略。
 
@@ -50,10 +50,12 @@ cd ~/Downloads/linux-app-on-hl-0.1.0-macos-arm64
 
 | 位置 | 用途 |
 | --- | --- |
-| `~/Applications/Linux 微信.app` | Mac 入口、微信二进制、图标和应用专用配置 |
+| `~/Applications/<应用名>.app` | Mac 入口、微信二进制、图标和应用专用配置 |
 | `~/Library/Application Support/Linux App on HL/Runtimes/<版本>` | 共享的 hl、Xorg、Xpra、输入法、Node 和 Linux 运行库 |
 | `~/Library/Application Support/Linux App on HL/Apps/wechat/` | 微信用户目录、聊天数据、设备标识和拼音词频 |
 | `~/Library/Logs/Linux App on HL/wechat/last-failure.json` | 最近一次异常退出的诊断摘要 |
+
+微信看到的 `/home/user` 对应 Mac 上的 `~/Library/Application Support/Linux App on HL/Apps/wechat/home/`。目录由适配包的固定标识决定。当前安装器不提供自定义数据位置的参数。改名不会迁移数据，也不会创建第二份账号环境。
 
 请把应用留在当前用户的 `~/Applications`。入口按这个位置查找共享框架。换 Mac 时请在目标机器重新安装，单独拷贝 `.app` 无法带走运行库或聊天记录。卸载时退出应用，把 `.app` 移入废纸篓。安装器保留用户数据，也会保留仍被旧应用引用的运行库。
 
@@ -69,7 +71,7 @@ flowchart TB
     end
     subgraph mac["macOS"]
         direction LR
-        M["Xpra Mac 客户端"] --> A["AppKit 窗口和菜单"]
+        M["Xpra Mac 客户端"] --> A["原生窗口和菜单"]
     end
     linux <-->|本地 Unix 套接字| mac
 ```

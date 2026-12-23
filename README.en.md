@@ -10,7 +10,7 @@ Run selected Linux ARM64 desktop applications on Apple Silicon macOS. The online
 
 Use an Apple Silicon Mac running macOS 27.2 or later. Development took place on macOS 27.2.1. Allow about 5 GiB for downloads, extraction and installation. Use a native terminal as a regular user.
 
-1. Download `linux-app-on-hl-0.1.0-macos-arm64.zip` from [Releases](https://github.com/hanger-source/linux-app-on-hl/releases). Verify its digest against `SHA256SUMS` and extract the zip. The runtime and source archives are separate assets. The installer fetches what it needs.
+1. Download `linux-app-on-hl-0.1.0-macos-arm64.zip` from [Releases](https://github.com/hanger-source/linux-app-on-hl/releases). Verify its digest against `SHA256SUMS` and extract the zip. The installer fetches about 331 MiB on first use. The source archives are optional.
 2. Get the **ARM deb** from the [official WeChat site](https://linux.weixin.qq.com/). The installer matches the file's SHA-256 locally and downloads the corresponding profile from the same release. If the vendor has replaced the download, wait for a matching profile.
 3. Open Terminal and run the following, adjusting the file paths as needed.
 
@@ -50,10 +50,12 @@ Quit the application and run the new installer to update. The bundle identifier 
 
 | Location | Contents |
 | --- | --- |
-| `~/Applications/Linux 微信.app` | Native entry point, Linux WeChat, icon and application profile |
+| `~/Applications/<app name>.app` | Native entry point, Linux WeChat, icon and application profile |
 | `~/Library/Application Support/Linux App on HL/Runtimes/<version>/` | Shared hl, Xorg, Xpra, input method, Node and Linux libraries |
 | `~/Library/Application Support/Linux App on HL/Apps/wechat/` | Private WeChat home, chats, device identity and Pinyin data |
 | `~/Library/Logs/Linux App on HL/wechat/last-failure.json` | Most recent failure summary |
+
+The guest home `/home/user` maps to `~/Library/Application Support/Linux App on HL/Apps/wechat/home/` on the Mac. The profile identifier fixes this location. Renaming the app leaves it unchanged. The installer has no custom home option.
 
 Keep the app in `~/Applications`. The executable resolves the shared frameworks relative to that directory. To use another Mac, install on that Mac. Copying only the bundle omits the runtime and user data. Quit and move the app to the Trash to uninstall. User data stays in place, and referenced runtimes are retained.
 
