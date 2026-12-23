@@ -1,0 +1,24 @@
+# Local package inputs, release artifacts and application data
+/.local/
+/dist/
+/downloads/
+/.runtime/
+*.app/
+*.deb
+*.dmg
+*.pkg
+*.tar
+*.tar.*
+*.zip
+*.icns
+*.log
+*.crash
+*.ips
+.DS_Store
+__pycache__/
+*.py[cod]
+.env
+.env.*
+*.p12
+*.p8
+*.mobileprovision

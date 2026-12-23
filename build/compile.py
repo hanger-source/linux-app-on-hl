@@ -1,0 +1,93 @@
+"""Produce the native executables and the exact Xpra changes for one runtime."""
+
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sysconfig
+
+from linux import ROOT, run
+
+VERSIONS = json.loads((ROOT / "versions.json").read_text())
+XPRA_DRIVER = "packaging/debian/xserver-xorg-video-dummy"
+
+
+def git_tree(checkout, revision, destination, *paths):
+    """Use committed content only, even when the maintainer's checkout is dirty."""
+    archive = destination.with_suffix(".tar")
+    run("git", "-C", checkout, "archive", "--format=tar", "-o", archive, revision, "--", *paths)
+    destination.mkdir()
+    run("/usr/bin/tar", "-xf", archive, "-C", destination)
+
+
+def prepare_forks(hl, xpra, work, runtime):
+    bin_dir = runtime / "bin"
+    bin_dir.mkdir(parents=True)
+    notices = runtime / "licenses"
+    notices.mkdir()
+    rev = VERSIONS["hyper-linux"]["commit"]
+    tree = work / "hyper-linux"
+    git_tree(hl, rev, tree)
+    run("make", "-C", tree, "hl", "VERSION=linux-app-on-hl-" + rev[:12])
+    shutil.copy2(tree / "_build/hl", bin_dir / "hl")
+    shutil.copyfile(tree / "LICENSE", notices / "hyper-linux.txt")
+    run("/usr/bin/codesign", "--verify", "--strict", bin_dir / "hl")
+
+    ref = VERSIONS["xpra"]
+    changes = subprocess.check_output([
+        "git", "-C", xpra, "diff", "--name-status", ref["base"], ref["commit"],
+    ], text=True).splitlines()
+    paths = []
+    for line in changes:
+        status, path = line.split("\t")
+        if status != "M" or not path.startswith("xpra/") or not path.endswith(".py"):
+            raise ValueError(f"请检查 Xpra 运行包的文件对应关系 {line}")
+        paths.append(path)
+    tree = work / "xpra"
+    git_tree(xpra, ref["commit"], tree, "COPYING", XPRA_DRIVER, *paths)
+    shutil.copyfile(tree / "COPYING", notices / "xpra-GPL-2.0.txt")
+    shutil.copyfile(tree / XPRA_DRIVER / "copyright", notices / "dummy-driver.txt")
+    for path in paths:
+        # The Linux build consumes the X11 server modules. The remaining
+        # changes are in the GTK client and the macOS platform integration.
+        side = "linux" if path.startswith("xpra/x11/") else "mac"
+        dest = runtime / "overlay" / side / path
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        compile((tree / path).read_bytes(), path, "exec")
+        shutil.copyfile(tree / path, dest)
+    shutil.copyfile(ROOT / "LICENSE", notices / "linux-app-on-hl.txt")
+    shutil.copyfile(ROOT / "versions.json", runtime / "versions.json")
+    return tree
+
+
+FLAGS = ["xcrun", "clang", "-arch", "arm64", "-O2", "-Wall", "-Wextra", "-Werror",
+         "-fobjc-arc", "-mmacosx-version-min=27.2", "-framework", "AppKit"]
+
+
+def sign(file):
+    run("/usr/bin/codesign", "--force", "-s", "-", file)
+    run("/usr/bin/codesign", "--verify", "--strict", file)
+
+
+def macos(runtime, mac_package, work):
+    # The Apple package is unpacked only for linking. The installer obtains
+    # the same unmodified, signed package from the publisher.
+    run("/usr/sbin/pkgutil", "--check-signature", mac_package, stdout=subprocess.DEVNULL)
+    package = work / "xpra-mac"
+    run("/usr/sbin/pkgutil", "--expand-full", mac_package, package)
+    frameworks = package / "base.pkg/Payload/Applications/Xpra.app/Contents/Frameworks"
+    lib = runtime / "bin/windows.dylib"
+    run(*FLAGS, "-dynamiclib", "-I", sysconfig.get_path("include"), ROOT / "macos/windows.m",
+        "-L", frameworks, "-lpython3.14", "-Wl,-install_name,@rpath/windows.dylib",
+        "-Wl,-rpath,@loader_path/../mac/Contents/Frameworks", "-o", lib)
+    run("xcrun", "install_name_tool", "-change", "@loader_path/libpython3.14.dylib",
+        "@rpath/libpython3.14.dylib", lib)
+    sign(lib)
+
+
+def launcher(output, runtime_id):
+    # dyld also consults the main executable's LC_RPATH when Python loads
+    # extensions such as binascii.so. The install root is ~/Applications.
+    search = "@executable_path/../../../../Library/Application Support/Linux App on HL/Runtimes"
+    run(*FLAGS, ROOT / "macos/entry.m", f"-Wl,-rpath,{search}/{runtime_id}/mac/Contents/Frameworks", "-o", output)
+    sign(output)

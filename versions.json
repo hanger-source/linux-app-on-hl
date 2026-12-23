@@ -1,0 +1,46 @@
+{
+  "version": "0.1.0",
+  "hyper-linux": {
+    "repo": "https://github.com/hanger-source/hyper-linux",
+    "base": "8048a96ba0abc7e2f548da684690bf415c99214e",
+    "commit": "2fe06e91a77029a7944b142ab69f4fb1e05759b8"
+  },
+  "xpra": {
+    "repo": "https://github.com/hanger-source/xpra",
+    "version": "7.0.3",
+    "base": "7e2005eac357f3770e876002a03cd7f575f07b05",
+    "commit": "66f47f9f7dc33812ee07bca38d4e198bc9b66bbf",
+    "packages": [
+      {
+        "url": "https://xpra.org/dists/MacOS/arm64/Xpra-arm64-7.0.3-r0.pkg",
+        "sha256": "7b5f64c87e20abc4785dbc2658f82171f8263f3a1bcf492e3007e0f2acc1b2e3",
+        "size": 92563187
+      },
+      {
+        "url": "https://xpra.org/dists/bookworm/main/binary-arm64/xpra-common_7.0.3-r0-1_arm64.deb",
+        "sha256": "e58cb3bd5ecf3a677b42c2df847899da7082b24d210395b9dc9cdca7c0ba5944",
+        "size": 8392264
+      },
+      {
+        "url": "https://xpra.org/dists/bookworm/main/binary-arm64/xpra-server_7.0.3-r0-1_arm64.deb",
+        "sha256": "987ae6da0bd145a306d826be1319dc6b9fc0f7387a9df171e89a590883596626",
+        "size": 469276
+      },
+      {
+        "url": "https://xpra.org/dists/bookworm/main/binary-arm64/xpra-codecs_7.0.3-r0-1_arm64.deb",
+        "sha256": "b9dad921d6e81bb4fdc5322f7aac7b3104da6a39c4a4211f9b702e1efeebe7c1",
+        "size": 734360
+      },
+      {
+        "url": "https://xpra.org/dists/bookworm/main/binary-arm64/xpra-x11_7.0.3-r0-1_arm64.deb",
+        "sha256": "2771e740523e43dc595df386704b9161e81994f26835bc890c7eee457a309bd5",
+        "size": 789796
+      }
+    ]
+  },
+  "node": {
+    "url": "https://nodejs.org/dist/v22.22.3/node-v22.22.3-darwin-arm64.tar.gz",
+    "sha256": "0da7ff74ef8611328c8212f17943368713a2ad953fb7d89a8c8a0eae87c23207",
+    "binarySha256": "5d9d3872911e2340a43b707962e68143de8a4e8d54628845c0c4f2de1fb7cd5c"
+  }
+}
