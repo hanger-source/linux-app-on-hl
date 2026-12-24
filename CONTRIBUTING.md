@@ -50,12 +50,17 @@ python3.14 -B build/release.py --hl ../hyper-linux --xpra ../xpra \
 | `id` | 稳定的应用标识，决定 Bundle ID、安装记录和私有数据目录，升级时沿用 |
 | `sha256`、`package`、`architecture`、`version` | 本地包匹配和 Debian control 字段校验，目前要求 ARM64 和 xz 压缩 |
 | `defaultName`、`defaultExecutable`、`macVersion`、`macBuild` | 首装名称默认值和 macOS 版本字段 |
+| `windowTitles` | 可选的原始窗口名数组，用于补充 Linux 程序在不同语言下的应用名。例如 `["微信"]` |
 | `programDir`、`icon`、`binaries` | deb 中的程序目录、PNG 图标路径，以及相对于程序目录的可执行文件列表 |
 | `processRoles` | 独立启动的辅助组件名。精确名称 `GPU` 启用原生图形进程和图形库，`Xorg`、`Xpra` 等角色由 hl 启动。每个名称限 1 至 11 个 ASCII 字符，以字母或数字开头，可含 `._+-`，忽略大小写后须唯一。`app` 和 `node` 由安装器提供，不列入此字段 |
 | `files` | 适配包内的相对路径列表，包含 `session.mjs`、`macos/xpra-renderer.py` 及所需脚本和配置 |
 | `fileAccess` | 可选的文件操作列表，按需选用 `open`、`save`、`directory`、`reveal`，省略或空数组表示关闭 |
 
 入口和脚本间的通信见 [macos/windows.m](macos/windows.m)。适配脚本通过 `LAOH_RUNTIME`、`LAOH_PROFILE`、`LAOH_DATA_ROOT` 和 `LAOH_APP_NAME` 获取当前环境。程序位于适配目录旁的 `program/`。适配脚本以当前用户身份执行，构建前请审阅全部内容。
+
+### 窗口名称
+
+[共享窗口入口](macos/window_host.py)读取安装时选择的应用名。普通独立窗口的完整标题匹配 `defaultName`、`defaultExecutable`、第一个可执行文件的文件名或 `windowTitles` 中任意一项时，macOS 使用该应用名。标题变化时重新匹配，保留文档名和网页名。弹窗和对话框保留原始标题。适配包继续使用 Xpra 的 `--title=@title@`，无需在主题里处理系统窗口名。
 
 ### 子进程名称
 

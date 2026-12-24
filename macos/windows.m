@@ -152,12 +152,12 @@ static NSDictionary *startSession(NSTask *task, NSPipe *client, NSString *resour
     return message;
 }
 
-static int runWindows(NSDictionary *message, NSString *resources, const char *program, BOOL check) {
+static int runWindows(NSDictionary *message, NSString *runtime, const char *program, BOOL check) {
     NSDictionary *environment = message[@"env"];
     for (NSString *key in environment)
         setenv(key.UTF8String, [environment[key] UTF8String], 1);
     if (check) setenv("XPRA_HIDE_DOCK", "1", 1);
-    NSString *script = [resources stringByAppendingPathComponent:@"profile/macos/xpra-renderer.py"];
+    NSString *script = [runtime stringByAppendingPathComponent:@"share/window_host.py"];
     char *argv[] = {
         (char *)program, (char *)script.fileSystemRepresentation,
         (char *)[message[@"socket"] fileSystemRepresentation],
@@ -227,7 +227,7 @@ static int runApplication(int argc, char **argv, NSString *runtime) {
         if (dup2(writer, STDOUT_FILENO) < 0 || dup2(writer, STDERR_FILENO) < 0)
             return 1;
         [client.fileHandleForWriting closeFile];
-        int result = runWindows(message, resources, argv[0], check);
+        int result = runWindows(message, runtime, argv[0], check);
         fflush(NULL);
         close(STDOUT_FILENO);
         dup2(stderrCopy, STDERR_FILENO);

@@ -97,6 +97,7 @@ def macos(runtime, mac_package, work):
 
 def window_client(runtime, frameworks):
     shutil.copyfile(ROOT / "guest/fonts.mjs", runtime / "share/fonts.mjs")
+    shutil.copyfile(ROOT / "macos/window_host.py", runtime / "share/window_host.py")
     lib = runtime / "bin/windows.dylib"
     run(*FLAGS, "-dynamiclib", "-framework", "CoreText", "-I", sysconfig.get_path("include"), ROOT / "macos/windows.m",
         "-L", frameworks, "-lpython3.14", "-Wl,-install_name,@rpath/windows.dylib",

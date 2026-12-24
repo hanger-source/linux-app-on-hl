@@ -86,6 +86,9 @@ def package_profiles(directories, output, xpra):
         for key in ("package", "defaultName", "defaultExecutable", "macVersion", "macBuild"):
             if not isinstance(profile[key], str) or not profile[key].strip():
                 raise ValueError(f"Missing {key}")
+        titles = profile.get("windowTitles", [])
+        if not isinstance(titles, list) or any(not isinstance(t, str) or not t.strip() for t in titles):
+            raise ValueError("windowTitles must be a list of non-empty application names")
         files = ["profile.json", *profile["files"]]
         if len(set(files)) != len(files) or not {"session.mjs", "macos/xpra-renderer.py"} <= set(files):
             raise ValueError("Duplicate profile files or missing entry points")
