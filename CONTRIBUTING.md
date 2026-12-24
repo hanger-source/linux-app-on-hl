@@ -73,7 +73,11 @@ Xpra 的 Mac 客户端直接使用 Quartz 的标准光标。保留光标转发�
 
 启动器通过 CoreText 取得本机系统字体路径。适配包向负责组装 hl 参数的宿主进程传递 `LAOH_SYSTEM_FONTS`，从运行环境的 `share/fonts.mjs` 导入 [fontBindings](guest/fonts.mjs)，每个会话调用一次 `fontBindings(session)`。在只读根目录之后为每个返回值追加一对 `--bind` 和路径参数。会话退出时随私有目录回收空的挂载点。Linux 应用无需接收这个环境变量。
 
-[Fontconfig 规则](guest/52-macos.conf)处理通用界面字体，应用指定的字体和网页自带字体仍由应用选择。用相同挂载和语言环境执行 `fc-match 'sans-serif:lang=zh-cn:charset=4e2d'` 和 `fc-match 'sans-serif:lang=zh-cn:charset=0041'` 检查中文与西文，再检查实际应用加载的字体文件。
+hl 为只读共享映射固定内存页时需要在宿主以读写方式打开同一个文件。系统字体原件无法这样打开。启动器在当前用户的 `~/Library/Caches/Linux App on HL/system-fonts` 下按文件名保留一份副本，源文件大小或时间变化时原子替换。只向客户程序逐个挂载只读文件。验证时需在 Linux 进程中实际读取字体，将 `mmap` 的保护位设为 `PROT_READ`，映射标志设为 `MAP_SHARED`。单独检查字体匹配无法发现映射失败。
+
+[Fontconfig 规则](guest/52-macos.conf)处理通用界面字体，应用指定的字体和网页自带字体仍由应用选择。若 Qt 主程序需要隐藏某个字体族，适配包可用 `FONTCONFIG_FILE` 为它单独加载包含系统规则的配置，并在网页组件的启动脚本中清除该变量。将这类规则挂到 `/etc/fonts/local.conf` 会改变所有子进程可见的字体。
+
+[字体映射测试](tests/verify-fonts.mjs)用安装后的 hl 检查共享读取和拒绝写入。用与应用相同的挂载和语言环境执行 `fc-match 'sans-serif:lang=zh-cn:charset=4e2d'` 和 `fc-match 'sans-serif:lang=zh-cn:charset=0041'` 检查中文与西文，再检查实际应用加载的字体文件。
 
 ### 接入 macOS 输入法
 
