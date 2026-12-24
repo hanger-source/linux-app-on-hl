@@ -9,7 +9,7 @@
 | Linux ELF、系统调用、文件与套接字语义 | [hyper-linux 的 linux-app-on-hl 分支](https://github.com/hanger-source/hyper-linux/tree/linux-app-on-hl) |
 | macOS 进程的命名 | 本仓库的[安装器](installer/install.mjs)负责生成启动入口，适配包负责按角色启动 |
 | 通用窗口、尺寸、焦点、浮层和剪贴板 | [xpra 的 linux-app-on-hl 分支](https://github.com/hanger-source/xpra/tree/linux-app-on-hl) |
-| 在线安装、共享运行库、Mac 入口、文件选择、Finder 和默认浏览器 | 本仓库的 `main` |
+| 在线安装、共享运行库、Mac 入口、原生输入法、文件选择、Finder 和默认浏览器 | 本仓库的 `main` |
 | 应用适配、支持的包、启动流程和默认名称 | 对应 Release 的独立 `*-profile.tar.gz` 附件 |
 
 [versions.json](versions.json) 记录上游基线、两个 Fork 的准确提交及供应商包。每个 Fork 可独立合入上游变更和维护本地修复。主仓库只在重新验收后更新引用。版本变化要重新构建发布附件，避免替换同一 URL 下的文件。
@@ -66,6 +66,17 @@ python3.14 -B build/release.py --hl ../hyper-linux --xpra ../xpra \
 [构建脚本](build/compile.py)直接编译固定提交的 hl。hl 会用传入的 ELF 文件名设置长进程名，并附加架构。适配脚本在本次会话的私有目录中创建指向原程序的符号链接，用 `LAOH_APP_NAME` 和角色组成链接名，再把该路径传给 hl。链接目录留在 Linux 挂载范围外，随会话回收。接入依赖 `argv[0]` 的程序时，需核对它能否从该路径启动。
 
 启动器从 AppKit 读取桌面边界，给适配脚本传入以点为单位的 `LAOH_DESKTOP_WIDTH`、`LAOH_DESKTOP_HEIGHT` 和最大的 `LAOH_DESKTOP_SCALE`。适配脚本按应用需要换算像素，无需另启进程查询显示器。
+
+### 接入 macOS 输入法
+
+[输入法组件](ime)由运行环境构建，应用适配包负责接入。Mac 在 Xpra 转发按键前使用当前系统输入法组词和选词。Fcitx5 负责把预编辑和提交交给有焦点的 Linux 输入框。两端共用 [wire.h](ime/wire.h)，每次切换焦点或重置输入框都会更新代号，旧代号的编辑会被丢弃。
+
+1. 在适配包的 `processRoles` 中加入 `Fcitx5`。先启动 Xorg 和私有 D-Bus。将应用可访问的总线放在 `/run/ime/bus`，只给显示服务映射整个会话 `run` 目录。
+2. 从运行环境的 `share/ime/session.mjs` 调用 [startInput](ime/session.mjs)。传入 Linux 根目录 `root`、私有目录 `session`、Linux 总线路径 `bus`、启动显示进程的 `displayProcess`、等待就绪的 `ready` 和 Mac 渲染器环境对象 `env`。函数写入 `LAOH_INPUT_SOCKET` 并返回 Fcitx5 子进程。应用启动环境使用同一模块的 `inputEnvironment` 和相同的 `DBUS_SESSION_BUS_ADDRESS`。
+3. 渲染器的 Python 搜索路径包含运行环境的 `share`。创建 Xpra 窗口前，从 [ime.host](ime/host.py) 调用 `connect(dpr)`，倍率使用 X11 像素与 Mac 点数之比。在渲染器退出的 `finally` 中调用它返回的清理函数。
+4. 启动应用前等 Fcitx5 发出 `LAOH input connected`，这表示双方已确认协议版本。退出时先停止应用，再结束 Fcitx5 和总线。输入框未获得焦点时，`fcitx5-remote -n` 可以返回空值。
+
+验证时，在独立输入框用 Mac 拼音键入 `n` 后按 Esc，再输入 `nihao` 并用空格选词。确认预编辑能取消、只提交一次“你好”，组词期间的回车不会触发表单提交。还要检查换焦点、快捷键、英文输入和跨屏时的候选位置。Qt、GTK、XIM 和浏览器内嵌编辑器的输入法接入情况需要分别确认。
 
 ### 接入默认浏览器和原生文件面板
 

@@ -269,6 +269,8 @@ d8936dcb97d4e879602fa07815c3d9e3bc544e1626b978728af6dff787898e97  https://deb.de
 32f9664138b38b224383c6986457d5ad2ec8efd559b1a0ce7749405f7a451aad  https://deb.debian.org/debian/pool/main/libd/libdrm/libdrm-common_2.4.114-1_all.deb
 ad8724b48a1fa79ede417aa33197d1f779d59fcbc1fc232f603531b59988a280  https://deb.debian.org/debian/pool/main/libx/libxcvt/libxcvt0_0.1.2-1_arm64.deb
 
+ca7d6a421605ad884290bf9e03a492c255011f6c9b51fd9f6fef5dca4cf468a1  https://deb.debian.org/debian/pool/main/f/fcitx5-gtk/fcitx5-frontend-gtk3_5.0.21-1_arm64.deb
+
 # Build-only headers
 9722a0cecd71bbf2cb495598e0b2f31ca95f74984b409a02234c75135bbb9499  https://security.debian.org/debian-security/pool/updates/main/x/xorg-server/xserver-xorg-dev_21.1.7-3+deb12u13_arm64.deb
 7ffbc27802c8b90b26edab2158a50f44d9d6ad729412875cf1f16234692d459d  https://security.debian.org/debian-security/pool/updates/main/l/linux/linux-libc-dev_6.1.195-1_arm64.deb
@@ -276,3 +278,7 @@ ad8724b48a1fa79ede417aa33197d1f779d59fcbc1fc232f603531b59988a280  https://deb.de
 3cab66a6591774188a568f9b54c4e7956f18da76e0e0fc4a779db5f6bcc3f148  https://deb.debian.org/debian/pool/main/x/xorgproto/x11proto-dev_2022.1-1_all.deb
 c11e91549795027a214e2a359b746eb31039a5bdb5d4d36eff2a16d0af2ea21a  https://deb.debian.org/debian/pool/main/p/pixman/libpixman-1-dev_0.42.2-1_arm64.deb
 a87c2ace4c1eedb79188303c3938c6bb485c76d9ee5931f61f90d94b6fa7ea18  https://deb.debian.org/debian/pool/main/libp/libpciaccess/libpciaccess-dev_0.17-2_arm64.deb
+c8339d51d78f4785177e42026c63408044d9ab792e7045eff6d12114e2457bb8  https://deb.debian.org/debian/pool/main/f/fcitx5/libfcitx5core-dev_5.0.21-3_arm64.deb
+0277476bb0b158fbc8142bd5d907609a560385b9829ed646472439d34673b9db  https://deb.debian.org/debian/pool/main/f/fcitx5/libfcitx5config-dev_5.0.21-3_arm64.deb
+6dc6560121bc9db1d301ef61be662eb17b2aefb191293298387e2a5eb0f92b6c  https://deb.debian.org/debian/pool/main/f/fcitx5/libfcitx5utils-dev_5.0.21-3_arm64.deb
+b74b18927037498c10c8c5dd7a0abe132b4d90188ca5d6e899a4f777c6d52a74  https://deb.debian.org/debian/pool/main/g/gcc-12/libstdc++-12-dev_12.2.0-14+deb12u1_arm64.deb

@@ -66,7 +66,7 @@ macOS 短进程名最多 16 字节，安装器会缩短过长的前缀。部分�
 flowchart TB
     subgraph linux["Linux 进程 · hl"]
         direction LR
-        I["Fcitx5 拼音"] -->|D-Bus| W["Linux 应用"]
+        I["Fcitx5"] <-->|D-Bus / XIM| W["Linux 应用"]
         W -->|X11| X["Xorg dummy"]
         X --> S["Xpra 服务端"]
         W -->|D-Bus| F["文件选择、定位和网页链接"]

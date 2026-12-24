@@ -159,12 +159,14 @@ function buildDesktopCaches(stage, work) {
   const arch = 'aarch64-linux-gnu';
   // Extracting debs skips maintainer triggers. GTK constructs its icon
   // widgets even when FileChooserNative delegates the dialog to a portal.
-  for (const [tool, directory, output] of [
+  for (const [tool, directory, output, argument = directory] of [
     ['/usr/lib/' + arch + '/glib-2.0/glib-compile-schemas', '/usr/share/glib-2.0/schemas', 'gschemas.compiled'],
     ['/usr/bin/update-mime-database', '/usr/share/mime', 'mime.cache'],
+    ['/usr/lib/' + arch + '/libgtk-3-0/gtk-query-immodules-3.0',
+      '/usr/lib/' + arch + '/gtk-3.0/3.0.0', 'immodules.cache', '--update-cache'],
   ]) {
     execFileSync(path.join(stage, 'bin/hl'), ['--sysroot', root, '--isolated', '--bind', root + ':/:ro',
-      '--bind', root + directory + ':' + directory, '--guest-cwd', '/', path.join(root, tool), directory], {
+      '--bind', root + directory + ':' + directory, '--guest-cwd', '/', path.join(root, tool), argument], {
       env: { PATH: '/usr/bin:/bin', HL_SKIP_TRAP_MEMORY: '1', HL_GUEST_LANG: 'C.UTF-8',
         LD_LIBRARY_PATH: '/lib/' + arch + ':/usr/lib/' + arch },
       cwd: work, stdio: 'inherit', timeout: 30000,

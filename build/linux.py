@@ -7,6 +7,7 @@ import subprocess
 ROOT = Path(__file__).resolve().parent.parent
 ARCH = "aarch64-linux-gnu"
 HEADERS = {"libc6-dev", "linux-libc-dev", "libpciaccess-dev", "libpixman-1-dev",
+           "libfcitx5core-dev", "libfcitx5config-dev", "libfcitx5utils-dev", "libstdc++-12-dev",
            "x11proto-dev", "xserver-xorg-dev"}
 
 
@@ -75,6 +76,27 @@ def build_program(source, root, output, work, *libraries):
         root / "lib" / ARCH / "libc.so.6", "-o", output)
 
 
+def build_input(headers, libraries, root, work):
+    include = headers / "usr/include"
+    fcitx = include / "Fcitx5"
+    obj = work / "fcitx.o"
+    run("xcrun", "clang++", "--target=" + ARCH, f"--sysroot={headers}",
+        "-std=c++17", "-O2", "-fPIC", "-fvisibility=hidden", "-Wall", "-Wextra", "-Werror",
+        "-nostdinc++", "-isystem", include / "c++/12", "-isystem", include / ARCH / "c++/12",
+        "-isystem", fcitx / "Core", "-isystem", fcitx / "Config", "-isystem", fcitx / "Utils",
+        "-c", ROOT / "ime/fcitx.cpp", "-o", obj)
+    output = root / "usr/lib" / ARCH / "fcitx5/liblaoh.so"
+    output.parent.mkdir(parents=True, exist_ok=True)
+    libs = libraries / "usr/lib" / ARCH
+    run("ld.lld", "-shared", "-z", "defs", "-z", "now", "--soname=liblaoh.so",
+        "-o", output, obj, libs / "libFcitx5Core.so.7", libs / "libFcitx5Utils.so.2",
+        libs / "libstdc++.so.6", libraries / "lib" / ARCH / "libgcc_s.so.1",
+        libraries / "lib" / ARCH / "libc.so.6")
+    config = root / "usr/share/fcitx5/addon/laoh.conf"
+    config.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(ROOT / "ime/laoh.conf", config)
+
+
 def build_root(packages, work, xpra, runtime):
     # The linker and compiler need a small sysroot. Neither build inputs nor
     # vendor binary packages go into the release archive.
@@ -86,10 +108,12 @@ def build_root(packages, work, xpra, runtime):
         name = package.name.split("_")[0]
         if name in HEADERS:
             extract_deb(package, headers)
-        elif name in {"libc6", "libxcb1", "libxcb-shm0", "libsystemd0"}:
+        elif name in {"libc6", "libxcb1", "libxcb-shm0", "libsystemd0", "libfcitx5core7",
+                      "libfcitx5utils2", "libstdc++6", "libgcc-s1"}:
             extract_deb(package, libraries)
     root = runtime / "root"
     prepare_root(root)
+    build_input(headers, libraries, root, work)
     build_driver(next(p for p in packages if p.name.endswith(".orig.tar.gz")), xpra, root, headers, work)
     build_program("tests/check-guest-mitshm.c", libraries, runtime / "bin/check-guest-mitshm",
                   work, "libxcb-shm.so.0", "libxcb.so.1")

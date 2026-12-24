@@ -66,7 +66,7 @@ Changes affect the original files. Guest paths expire when you quit the app, so 
 flowchart TB
     subgraph linux["Linux processes · hl"]
         direction LR
-        I["Fcitx5"] -->|D-Bus| W["Linux app"]
+        I["Fcitx5"] <-->|D-Bus / XIM| W["Linux app"]
         W -->|X11| X["Xorg dummy"]
         X --> S["Xpra server"]
         W -->|D-Bus| F["File chooser, file manager and web links"]

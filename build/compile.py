@@ -73,6 +73,17 @@ def sign(file):
     run("/usr/bin/codesign", "--verify", "--strict", file)
 
 
+def input_client(runtime):
+    lib = runtime / "bin/ime.dylib"
+    run(*FLAGS, "-dynamiclib", "-framework", "Carbon", ROOT / "ime/macos.m",
+        "-Wl,-install_name,@rpath/ime.dylib", "-o", lib)
+    sign(lib)
+    dest = runtime / "share/ime"
+    dest.mkdir(parents=True, exist_ok=True)
+    for name in ("session.mjs", "host.py"):
+        shutil.copyfile(ROOT / "ime" / name, dest / name)
+
+
 def macos(runtime, mac_package, work):
     # The Apple package is unpacked only for linking. The installer obtains
     # the same unmodified, signed package from the publisher.
@@ -80,6 +91,7 @@ def macos(runtime, mac_package, work):
     package = work / "xpra-mac"
     run("/usr/sbin/pkgutil", "--expand-full", mac_package, package)
     frameworks = package / "base.pkg/Payload/Applications/Xpra.app/Contents/Frameworks"
+    input_client(runtime)
     lib = runtime / "bin/windows.dylib"
     run(*FLAGS, "-dynamiclib", "-I", sysconfig.get_path("include"), ROOT / "macos/windows.m",
         "-L", frameworks, "-lpython3.14", "-Wl,-install_name,@rpath/windows.dylib",
