@@ -38,7 +38,7 @@ def prepare_root(root):
     (root / "etc/os-release").write_text('ID=debian\nVERSION_ID="12"\nVERSION_CODENAME=bookworm\n')
     shutil.copyfile(ROOT / "guest/xorg-dummy.conf", root / "etc/X11/xorg.conf")
     for destination in ("usr/share/applications/io.github.laoh.Browser.desktop",
-                        "etc/xdg/mimeapps.list"):
+                        "etc/xdg/mimeapps.list", "etc/fonts/conf.d/52-macos.conf"):
         target = root / destination
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / "guest" / target.name, target)

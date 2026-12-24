@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #import <AppKit/AppKit.h>
+#import <CoreText/CoreText.h>
 #import <Python.h>
 #import <signal.h>
 #import <sys/stat.h>
@@ -56,6 +57,27 @@ static NSDictionary *launchMessage(NSFileHandle *reader) {
     return nil;
 }
 
+// CoreText resolves the installed asset on this Mac. The PingFang path can
+// change between OS updates. Never share the parent directory or user fonts.
+static NSString *systemFontFiles(void) {
+    NSFont *regular = [NSFont systemFontOfSize:NSFont.systemFontSize];
+    NSMutableArray *fonts = [NSMutableArray arrayWithObject:regular];
+    NSFont *italic = [NSFontManager.sharedFontManager convertFont:regular toHaveTrait:NSItalicFontMask];
+    if (italic) [fonts addObject:italic];
+    NSFont *chinese = [NSFont fontWithName:@"PingFangSC-Regular" size:NSFont.systemFontSize];
+    if (chinese) [fonts addObject:chinese];
+    NSMutableOrderedSet *paths = [NSMutableOrderedSet orderedSet];
+    for (NSFont *font in fonts) {
+        NSURL *url = CFBridgingRelease(CTFontCopyAttribute((__bridge CTFontRef)font, kCTFontURLAttribute));
+        NSString *path = url.URLByResolvingSymlinksInPath.path;
+        if (url.isFileURL && ([path hasPrefix:@"/System/Library/Fonts/"] ||
+                              [path hasPrefix:@"/System/Library/AssetsV2/"]))
+            [paths addObject:path];
+    }
+    NSData *json = [NSJSONSerialization dataWithJSONObject:paths.array options:0 error:nil];
+    return [[NSString alloc] initWithData:json encoding:NSUTF8StringEncoding];
+}
+
 static NSDictionary *startSession(NSTask *task, NSPipe *client, NSString *resources, NSString *runtime, BOOL check) {
     // AppKit already knows the desktop bounds. Avoid starting another
     // Python process just to query NSScreen before the renderer attaches.
@@ -89,6 +111,7 @@ static NSDictionary *startSession(NSTask *task, NSPipe *client, NSString *resour
         @"LAOH_DESKTOP_WIDTH": @(NSWidth(desktop)).stringValue,
         @"LAOH_DESKTOP_HEIGHT": @(NSHeight(desktop)).stringValue,
         @"LAOH_DESKTOP_SCALE": @(scale).stringValue,
+        @"LAOH_SYSTEM_FONTS": systemFontFiles(),
         @"LAOH_PROFILE": appID, @"LAOH_DATA_ROOT": [base stringByAppendingPathComponent:appID]
     } mutableCopy];
     if ([NSProcessInfo.processInfo.environment[@"LAOH_TRACE_RESIZE"] isEqualToString:@"1"])

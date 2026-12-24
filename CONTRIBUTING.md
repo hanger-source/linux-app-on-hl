@@ -67,6 +67,14 @@ python3.14 -B build/release.py --hl ../hyper-linux --xpra ../xpra \
 
 启动器从 AppKit 读取桌面边界，给适配脚本传入以点为单位的 `LAOH_DESKTOP_WIDTH`、`LAOH_DESKTOP_HEIGHT` 和最大的 `LAOH_DESKTOP_SCALE`。适配脚本按应用需要换算像素，无需另启进程查询显示器。
 
+### 系统光标和字体
+
+Xpra 的 Mac 客户端直接使用 Quartz 的标准光标。保留光标转发，桌面倍率只参与应用自绘光标的位图和热点换算。验证时在 1× 和 2× 屏幕间移动窗口，对比普通箭头、链接手形、文本选择和四边缩放的尺寸与点击位置。
+
+启动器通过 CoreText 取得本机系统字体路径。适配包向负责组装 hl 参数的宿主进程传递 `LAOH_SYSTEM_FONTS`，从运行环境的 `share/fonts.mjs` 导入 [fontBindings](guest/fonts.mjs)，每个会话调用一次 `fontBindings(session)`。在只读根目录之后为每个返回值追加一对 `--bind` 和路径参数。会话退出时随私有目录回收空的挂载点。Linux 应用无需接收这个环境变量。
+
+[Fontconfig 规则](guest/52-macos.conf)处理通用界面字体，应用指定的字体和网页自带字体仍由应用选择。用相同挂载和语言环境执行 `fc-match 'sans-serif:lang=zh-cn:charset=4e2d'` 和 `fc-match 'sans-serif:lang=zh-cn:charset=0041'` 检查中文与西文，再检查实际应用加载的字体文件。
+
 ### 接入 macOS 输入法
 
 [输入法组件](ime)由运行环境构建，应用适配包负责接入。Mac 在 Xpra 转发按键前使用当前系统输入法组词和选词。Fcitx5 负责把预编辑和提交交给有焦点的 Linux 输入框。两端共用 [wire.h](ime/wire.h)，每次切换焦点或重置输入框都会更新代号，旧代号的编辑会被丢弃。

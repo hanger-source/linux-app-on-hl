@@ -92,8 +92,13 @@ def macos(runtime, mac_package, work):
     run("/usr/sbin/pkgutil", "--expand-full", mac_package, package)
     frameworks = package / "base.pkg/Payload/Applications/Xpra.app/Contents/Frameworks"
     input_client(runtime)
+    window_client(runtime, frameworks)
+
+
+def window_client(runtime, frameworks):
+    shutil.copyfile(ROOT / "guest/fonts.mjs", runtime / "share/fonts.mjs")
     lib = runtime / "bin/windows.dylib"
-    run(*FLAGS, "-dynamiclib", "-I", sysconfig.get_path("include"), ROOT / "macos/windows.m",
+    run(*FLAGS, "-dynamiclib", "-framework", "CoreText", "-I", sysconfig.get_path("include"), ROOT / "macos/windows.m",
         "-L", frameworks, "-lpython3.14", "-Wl,-install_name,@rpath/windows.dylib",
         "-Wl,-rpath,@loader_path/../mac/Contents/Frameworks", "-o", lib)
     run("xcrun", "install_name_tool", "-change", "@loader_path/libpython3.14.dylib",
