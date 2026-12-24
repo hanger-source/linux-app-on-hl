@@ -12,12 +12,12 @@ Graphics-enabled profiles can use Mesa Venus and MoltenVK to submit Vulkan comma
 
 You need Apple Silicon, macOS 27.2 or later, a network connection and about 5 GiB of free space. Installation requires no Homebrew, XQuartz, build tools or administrator privileges.
 
-1. Check the supported packages, versions and limitations in the [v0.2.5 release notes](https://github.com/hanger-source/linux-app-on-hl/releases/tag/v0.2.5). Get the matching **ARM64 deb** from the application publisher. The installer accepts only package hashes listed in this release.
-2. Download the [macOS ARM64 installer](https://github.com/hanger-source/linux-app-on-hl/releases/download/v0.2.5/linux-app-on-hl-0.2.5-macos-arm64.zip). Verify the ZIP against its entry in [SHA256SUMS](https://github.com/hanger-source/linux-app-on-hl/releases/download/v0.2.5/SHA256SUMS) and extract it. The installer fetches the matching profile and runtime automatically.
+1. Check the supported packages, versions and limitations in the [v0.2.6 release notes](https://github.com/hanger-source/linux-app-on-hl/releases/tag/v0.2.6). Get the matching **ARM64 deb** from the application publisher. The installer accepts only package hashes listed in this release.
+2. Download the [macOS ARM64 installer](https://github.com/hanger-source/linux-app-on-hl/releases/download/v0.2.6/linux-app-on-hl-0.2.6-macos-arm64.zip). Verify the ZIP against its entry in [SHA256SUMS](https://github.com/hanger-source/linux-app-on-hl/releases/download/v0.2.6/SHA256SUMS) and extract it. The installer fetches the matching profile and runtime automatically.
 3. Open Terminal as a regular user. Replace `app_arm64.deb` below with the actual filename or drag the package into Terminal to insert its path.
 
 ```sh
-cd ~/Downloads/linux-app-on-hl-0.2.5-macos-arm64
+cd ~/Downloads/linux-app-on-hl-0.2.6-macos-arm64
 ./install.zsh ~/Downloads/app_arm64.deb
 ```
 
@@ -44,9 +44,15 @@ macOS limits short process names to 16 bytes, so the installer shortens long pre
 
 The profile supplies the default names. The installer extracts the default icon from your package. To rename, change the icon or upgrade, quit the app and run the installer again. Omitted options preserve the saved names and the installed icon. A stable profile ID ties the installation to its data across renames.
 
+## Pointers and fonts
+
+Common pointers for text, links, resizing and navigation follow the macOS pointer size. Apps keep their custom and hidden cursors.
+
+WeChat uses PingFang and the Mac system font for its interface. Embedded pages can still request specific fonts, including Noto. The runtime mounts the current user's font cache read-only. The installer contains no Apple fonts.
+
 ## Using the Mac input method
 
-The v0.2.5 WeChat profile follows the current Mac input source. Use the system shortcut to switch input sources. With Pinyin selected, type in the search field, press Space to select a candidate or Esc to cancel. The menu bar uses the installed app icon and drops the separate Linux Pinyin indicator.
+The WeChat profile follows the current Mac input source. Use the system shortcut to switch input sources. With Pinyin selected, type in the search field, press Space to select a candidate or Esc to cancel. The menu bar uses the installed app icon and drops the separate Linux Pinyin indicator.
 
 The bridge handles focused fields and skips fields marked as password, sensitive or input method disabled. Some embedded web editors and mini programs may omit caret coordinates.
 
