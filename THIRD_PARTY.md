@@ -4,7 +4,7 @@
 
 | 组件 | 来源和用途 | 许可和源码 |
 | --- | --- | --- |
-| GPU 助手与图形库 | [hyper-linux 的 Venus 构建脚本及补丁](https://github.com/hanger-source/hyper-linux/tree/7468296dcc76bf48e451c446d7ee357b2a706e4b/tools/venus) | 显示层和 GLES 前端标注 MIT，hl 核心沿用 Apache-2.0 |
+| GPU 助手与图形库 | [hyper-linux 的 Venus 构建脚本及补丁](https://github.com/hanger-source/hyper-linux/tree/9af7c235b8e348826586c8b935edf085b243bc06/tools/venus) | 显示层和 GLES 前端标注 MIT，hl 核心沿用 Apache-2.0 |
 | virglrenderer 和 Mesa | [virglrenderer](https://github.com/slp/virglrenderer/tree/bfec2d27c3953ee0530c459c2f5d042c2b619fa1) 的 vtest 和 Venus 解码器、[Mesa](https://gitlab.freedesktop.org/mesa/mesa/-/tree/f47b7a31bf99b07d1cc64ec60afa62f8a939f951) 的 Vulkan 驱动以及 [venus-protocol](https://gitlab.freedesktop.org/virgl/venus-protocol/-/tree/ca19b6358d7cc491bc3e4de76f04c6700876a8fa) | 运行环境提供 `licenses/virglrenderer.txt`、`licenses/mesa-license.rst`，各组件保留其源文件许可 |
 | [MoltenVK 1.4.2](https://github.com/KhronosGroup/MoltenVK/tree/v1.4.2) 和 libepoxy | 安装时从清华大学开源软件镜像站下载 [Homebrew 的 MoltenVK 包](https://formulae.brew.sh/formula/molten-vk)，校验摘要后仅提取动态库和许可。libepoxy 随 Xpra 下载 | MoltenVK 的 Apache-2.0 许可见 `licenses/molten-vk.txt`。[libepoxy](https://github.com/anholt/libepoxy) 采用 MIT 许可 |
 | hyper-linux | 从 [维护分支](https://github.com/hanger-source/hyper-linux/tree/linux-app-on-hl) 构建 hl | [Apache-2.0](https://github.com/hanger-source/hyper-linux/blob/linux-app-on-hl/LICENSE)，保留上游版权与修改说明 |
