@@ -1,6 +1,6 @@
 # Linux App on HL
 
-[中文](README.md) · [Supported apps and downloads](https://github.com/hanger-source/linux-app-on-hl/releases/latest) · [Build and contribute](CONTRIBUTING.md) · [Security](SECURITY.md)
+[中文](README.md) · [Downloads and release notes](https://github.com/hanger-source/linux-app-on-hl/releases/latest) · [Build and contribute](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 Run Linux ARM64 desktop apps on an Apple Silicon Mac. **hyper-linux** runs the Linux processes. **Xpra** brings their individual windows to the macOS desktop. The installer turns a supported `.deb` into a Finder and Dock app without booting a full Linux VM.
 
@@ -12,12 +12,12 @@ Graphics-enabled profiles can use Mesa Venus and MoltenVK to submit Vulkan comma
 
 You need Apple Silicon, macOS 27.2 or later, a network connection and about 5 GiB of free space. Installation requires no Homebrew, XQuartz, build tools or administrator privileges.
 
-1. Check the supported packages, versions and limitations in the [v0.2.6 release notes](https://github.com/hanger-source/linux-app-on-hl/releases/tag/v0.2.6). Get the matching **ARM64 deb** from the application publisher. The installer accepts only package hashes listed in this release.
-2. Download the [macOS ARM64 installer](https://github.com/hanger-source/linux-app-on-hl/releases/download/v0.2.6/linux-app-on-hl-0.2.6-macos-arm64.zip). Verify the ZIP against its entry in [SHA256SUMS](https://github.com/hanger-source/linux-app-on-hl/releases/download/v0.2.6/SHA256SUMS) and extract it. The installer fetches the matching profile and runtime automatically.
+1. Get the **ARM64 deb** from the application publisher. Check the [v0.2.7 release notes](https://github.com/hanger-source/linux-app-on-hl/releases/tag/v0.2.7) for supported package hashes and limitations. The installer matches the original deb's SHA-256 to a profile filename.
+2. Download the [macOS ARM64 installer](https://github.com/hanger-source/linux-app-on-hl/releases/download/v0.2.7/linux-app-on-hl-0.2.7-macos-arm64.zip). Verify the ZIP against its entry in [SHA256SUMS](https://github.com/hanger-source/linux-app-on-hl/releases/download/v0.2.7/SHA256SUMS) and extract it. The installer fetches the matching profile and runtime automatically.
 3. Open Terminal as a regular user. Replace `app_arm64.deb` below with the actual filename or drag the package into Terminal to insert its path.
 
 ```sh
-cd ~/Downloads/linux-app-on-hl-0.2.6-macos-arm64
+cd ~/Downloads/linux-app-on-hl-0.2.7-macos-arm64
 ./install.zsh ~/Downloads/app_arm64.deb
 ```
 
@@ -34,9 +34,11 @@ Project binaries are signed ad hoc and have not been notarized by Apple. Apps ca
 
 | Option | Effect |
 | --- | --- |
-| `--name` | Sets the bundle filename, Finder name, application menu title and child process prefix. Omit the `.app` suffix |
+| `--name` | Sets the bundle filename, Finder name, application menu title, main window name and child process prefix. Omit the `.app` suffix |
 | `--process-name` | Names the macOS executable and main process |
 | `--icon` | Uses a local `.icns` file or square `.png` image |
+
+The installed name replaces the default app title in macOS window previews. Document, web page and dialog titles stay intact.
 
 In this example the Mac process is `Workbench`. The Linux application and its child processes share the name `My Desk-app`. Use their PIDs to tell them apart. Independently launched components have names such as `My Desk-Xorg`, `My Desk-Xpra` and `My Desk-node`.
 
@@ -48,11 +50,11 @@ The profile supplies the default names. The installer extracts the default icon 
 
 Common pointers for text, links, resizing and navigation follow the macOS pointer size. Apps keep their custom and hidden cursors.
 
-WeChat uses PingFang and the Mac system font for its interface. Embedded pages can still request specific fonts, including Noto. The runtime mounts the current user's font cache read-only. The installer contains no Apple fonts.
+Apps with system font support can use PingFang and the Mac system font. Embedded pages can still request specific fonts, including Noto. The runtime mounts the current user's font cache read-only. The installer contains no Apple fonts.
 
 ## Using the Mac input method
 
-The WeChat profile follows the current Mac input source. Use the system shortcut to switch input sources. With Pinyin selected, type in the search field, press Space to select a candidate or Esc to cancel. The menu bar uses the installed app icon and drops the separate Linux Pinyin indicator.
+Apps with the input method bridge follow the current Mac input source. Use the system shortcut to switch input sources. With Pinyin selected, type in a text field, press Space to select a candidate or Esc to cancel.
 
 The bridge handles focused fields and skips fields marked as password, sensitive or input method disabled. Some embedded web editors and mini programs may omit caret coordinates.
 

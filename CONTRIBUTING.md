@@ -50,7 +50,8 @@ python3.14 -B build/release.py --hl ../hyper-linux --xpra ../xpra \
 | `id` | 稳定的应用标识，决定 Bundle ID、安装记录和私有数据目录，升级时沿用 |
 | `sha256`、`package`、`architecture`、`version` | 本地包匹配和 Debian control 字段校验，目前要求 ARM64 和 xz 压缩 |
 | `defaultName`、`defaultExecutable`、`macVersion`、`macBuild` | 首装名称默认值和 macOS 版本字段 |
-| `windowTitles` | 可选的原始窗口名数组，用于补充 Linux 程序在不同语言下的应用名。例如 `["微信"]` |
+| `windowTitles` | 可选的原始窗口名数组，用于补充 Linux 程序在不同语言下的应用名，例如 `["文稿", "Writer"]` |
+| `hostLibraries` | 可选的 Mac 动态库文件名数组。库放在适配目录的 `macos/` 下，不重复列入 `files`。构建时检查 ARM64 架构与签名，安装时移入应用的 `Contents/Frameworks` 并拒绝同名替换 |
 | `programDir`、`icon`、`binaries` | deb 中的程序目录、PNG 图标路径，以及相对于程序目录的可执行文件列表 |
 | `processRoles` | 独立启动的辅助组件名。精确名称 `GPU` 启用原生图形进程和图形库，`Xorg`、`Xpra` 等角色由 hl 启动。每个名称限 1 至 11 个 ASCII 字符，以字母或数字开头，可含 `._+-`，忽略大小写后须唯一。`app` 和 `node` 由安装器提供，不列入此字段 |
 | `files` | 适配包内的相对路径列表，包含 `session.mjs`、`macos/xpra-renderer.py` 及所需脚本和配置 |
@@ -60,7 +61,7 @@ python3.14 -B build/release.py --hl ../hyper-linux --xpra ../xpra \
 
 ### 窗口名称
 
-[共享窗口入口](macos/window_host.py)读取安装时选择的应用名。普通独立窗口的完整标题匹配 `defaultName`、`defaultExecutable`、第一个可执行文件的文件名或 `windowTitles` 中任意一项时，macOS 使用该应用名。标题变化时重新匹配，保留文档名和网页名。弹窗和对话框保留原始标题。适配包继续使用 Xpra 的 `--title=@title@`，无需在主题里处理系统窗口名。
+[共享窗口入口](macos/window_host.py)读取安装时选择的应用名。普通独立窗口的完整标题匹配 `defaultName`、`defaultExecutable`、第一个可执行文件的文件名或 `windowTitles` 中任意一项时，macOS 使用该应用名。标题变化时重新匹配，保留文档名和网页名。弹窗和对话框保留原始标题。适配包继续使用 Xpra 的 `--title=@title@`。
 
 ### 子进程名称
 
@@ -106,7 +107,7 @@ HTTP 和 HTTPS 的 [GIO 默认处理器](guest/io.github.laoh.Browser.desktop) �
 1. 在适配脚本中从运行环境的 `share/portal/session.mjs` 导入 [prepareFiles](portal/session.mjs)，传入运行目录、独立会话目录、映射到 `/home/user` 的宿主目录、Linux 会话总线套接字路径、`profile.fileAccess` 和离屏检查标记。仅打开网页时可省略文件权限。两类功能都关闭时返回 `null`。
 2. Linux 显示进程应用 `displayBind` 和 `displayEnv`，将 `/opt/laoh` 加入 `PYTHONPATH`。在 Python 参数中的 Xpra 脚本路径前插入 `displayArgs`。[Linux 端](portal/guest.py)复用 Xpra 的 GLib 事件循环。会话总线应使用私有 Unix 套接字并启用 EXTERNAL 认证。
 3. Mac 渲染进程合入 `rendererEnv`，将运行目录下的 `share` 加入 `PYTHONPATH`。在主线程启动事件循环前调用 [portal.host.connect()](portal/host.py)，退出时调用返回对象的 `close()`。
-4. 收到 `LAOH file portal ready` 后启动应用。应用沿用会话总线，仅在有 `guestBind` 时增加 `--bind` 和对应参数。不要将会话根目录、授权记录或渲染进程的套接字挂给应用。GTK 的 `GtkFileChooserNative` 可在应用环境中设置 `GTK_USE_PORTAL=1`，带相应平台主题的 Qt 应用可设置 `QT_QPA_PLATFORMTHEME=xdgdesktopportal`。逐个确认目标应用的实际入口。
+4. 收到 `LAOH file portal ready` 后启动应用。应用沿用会话总线，仅在有 `guestBind` 时增加 `--bind` 和对应参数。不要将会话根目录、授权记录或渲染进程的套接字挂给应用。GTK 的 `GtkFileChooserNative` 可在应用环境中设置 `GTK_USE_PORTAL=1`，支持该平台插件的 Qt 应用可设置 `QT_QPA_PLATFORMTHEME=xdgdesktopportal`。逐个确认目标应用的实际入口。
 
 [文件映射](portal/documents.py)返回 `file:///run/doc/<令牌>/<文件名>`。单个请求最多选择 128 项，会话最多保留 4096 份授权。保存时临时同级文件放在会话目录，使用原子替换的应用跨卷保存时可能失败。文件操作和路径记录的范围见[安全说明](SECURITY.md)。
 

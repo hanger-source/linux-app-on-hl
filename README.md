@@ -1,6 +1,6 @@
 # Linux App on HL
 
-[English](README.en.md) · [支持的应用与下载](https://github.com/hanger-source/linux-app-on-hl/releases/latest) · [构建与适配](CONTRIBUTING.md) · [安全说明](SECURITY.md)
+[English](README.en.md) · [下载与版本说明](https://github.com/hanger-source/linux-app-on-hl/releases/latest) · [构建与适配](CONTRIBUTING.md) · [安全说明](SECURITY.md)
 
 在 Apple Silicon Mac 上运行 Linux ARM64 桌面应用。**hyper-linux** 执行 Linux 程序，**Xpra** 把各个窗口显示在 macOS 桌面上。安装器把受支持的 `.deb` 制作成 `.app`，可以从 Finder 或 Dock 启动，无需启动完整的 Linux 虚拟机。
 
@@ -12,12 +12,12 @@
 
 需要 Apple Silicon、macOS 27.2 或更新版本、网络连接和约 5 GiB 可用空间。安装时无需 Homebrew、XQuartz、编译工具或管理员权限。
 
-1. 查看 [v0.2.6 发布页](https://github.com/hanger-source/linux-app-on-hl/releases/tag/v0.2.6)列出的应用、版本和已知限制，从应用官方渠道获取对应的 **ARM64 deb**。安装器只接受清单中 SHA-256 匹配的软件包。
-2. 下载同一发布页的 [macOS ARM64 安装器](https://github.com/hanger-source/linux-app-on-hl/releases/download/v0.2.6/linux-app-on-hl-0.2.6-macos-arm64.zip)，按 [SHA256SUMS](https://github.com/hanger-source/linux-app-on-hl/releases/download/v0.2.6/SHA256SUMS) 的 ZIP 条目核对后解压。运行组件和适配包会自动下载。
+1. 从应用官方渠道获取 **ARM64 deb**。在 [v0.2.7 发布页](https://github.com/hanger-source/linux-app-on-hl/releases/tag/v0.2.7)查看支持范围和已知限制。适配包以原始 deb 的 SHA-256 命名，安装器会自动匹配。
+2. 下载同一发布页的 [macOS ARM64 安装器](https://github.com/hanger-source/linux-app-on-hl/releases/download/v0.2.7/linux-app-on-hl-0.2.7-macos-arm64.zip)，按 [SHA256SUMS](https://github.com/hanger-source/linux-app-on-hl/releases/download/v0.2.7/SHA256SUMS) 的 ZIP 条目核对后解压。运行组件和适配包会自动下载。
 3. 用普通用户打开终端，执行以下命令。将示例中的 `app_arm64.deb` 换成实际文件名，也可以把文件拖入终端填入路径。
 
 ```sh
-cd ~/Downloads/linux-app-on-hl-0.2.6-macos-arm64
+cd ~/Downloads/linux-app-on-hl-0.2.7-macos-arm64
 ./install.zsh ~/Downloads/app_arm64.deb
 ```
 
@@ -34,9 +34,11 @@ cd ~/Downloads/linux-app-on-hl-0.2.6-macos-arm64
 
 | 参数 | 作用 |
 | --- | --- |
-| `--name` | 指定应用文件名、Finder 和菜单显示名，以及子进程的名称前缀。无需加 `.app` |
+| `--name` | 指定应用文件名、Finder 和菜单显示名、应用主窗口名称，以及子进程的名称前缀。无需加 `.app` |
 | `--process-name` | 指定 macOS 入口可执行文件和主进程名 |
 | `--icon` | 使用本地 `.icns` 或正方形 `.png` 文件 |
+
+系统窗口预览会用自定义名称代替程序的默认标题。文档、网页和对话框的独立标题会保留。
 
 上例的 Mac 主进程是 `Workbench`。Linux 应用及其派生进程共用 `工作台-app`，可通过 PID 区分。独立启动的组件分别使用 `工作台-Xorg`、`工作台-Xpra`、`工作台-node` 等名称。
 
@@ -48,11 +50,11 @@ macOS 短进程名最多 16 字节，安装器会缩短过长的前缀。部分�
 
 箭头、文本选择、链接和调整窗口大小等常用指针跟随 macOS 的指针大小。应用自绘的光标和隐藏光标保持原样。
 
-微信界面使用本机的苹方和系统西文字体。内置网页可以按页面指定的字体显示，包括 Noto。运行环境只读挂载当前用户的字体缓存，安装包不含 Apple 字体。
+支持系统字体的应用可以使用本机的苹方和系统西文字体。内置网页可以按页面指定的字体显示，包括 Noto。运行环境只读挂载当前用户的字体缓存，安装包不含 Apple 字体。
 
 ## 使用 Mac 输入法
 
-微信适配包跟随 Mac 当前输入法。用系统快捷键切换中英文，在微信搜索框内输入拼音，按空格选词，按 Esc 取消。菜单栏移除了 Linux 拼音的“拼”，微信图标跟随安装时选择的应用图标。
+接入输入法桥接的应用跟随 Mac 当前输入法。用系统快捷键切换中英文，在输入框内输入拼音，按空格选词，按 Esc 取消。
 
 输入法桥接只处理报告了焦点的输入框。应用标记为密码、敏感或禁用输入法的字段会跳过桥接。部分内嵌网页和小程序的编辑器可能不提供光标位置。
 

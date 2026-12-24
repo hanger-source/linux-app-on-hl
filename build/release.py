@@ -89,7 +89,14 @@ def package_profiles(directories, output, xpra):
         titles = profile.get("windowTitles", [])
         if not isinstance(titles, list) or any(not isinstance(t, str) or not t.strip() for t in titles):
             raise ValueError("windowTitles must be a list of non-empty application names")
+        libraries = profile.get("hostLibraries", [])
+        if (not isinstance(libraries, list) or
+                any(not isinstance(lib, str) or not re.fullmatch(r"lib[A-Za-z0-9_+-]+\.dylib", lib)
+                    for lib in libraries) or len(set(map(str.lower, libraries))) != len(libraries)):
+            raise ValueError("Invalid or duplicate profile library name")
         files = ["profile.json", *profile["files"]]
+        if any("macos/" + lib in files for lib in libraries):
+            raise ValueError("Profile libraries must not also appear in files")
         if len(set(files)) != len(files) or not {"session.mjs", "macos/xpra-renderer.py"} <= set(files):
             raise ValueError("Duplicate profile files or missing entry points")
         binaries = profile["binaries"]
@@ -99,8 +106,15 @@ def package_profiles(directories, output, xpra):
         for name in [*files, profile["programDir"], profile["icon"], *binaries]:
             if not all(re.fullmatch("[A-Za-z0-9_][A-Za-z0-9_.+-]*", p) for p in name.split("/")):
                 raise ValueError(f"Invalid relative path {name!r}")
-        target = output / "{id}-{version}-{architecture}-profile.tar.gz".format(**profile)
+        target = output / f"{digest}-profile.tar.gz"
         with tarfile.open(target, "x:gz") as archive:
+            for lib in libraries:
+                source = directory / "macos" / lib
+                if source.resolve() != directory.resolve() / "macos" / lib:
+                    raise ValueError(f"Expected a regular profile library: {lib}")
+                subprocess.run(["/usr/bin/lipo", source, "-verify_arch", "arm64"], check=True)
+                subprocess.run(["/usr/bin/codesign", "--verify", "--strict", source], check=True)
+                add_file(archive, source, "macos/" + lib)
             for item in sorted(files):
                 source = directory / item
                 if source.resolve() != directory.resolve() / item or "\0" in source.read_text():

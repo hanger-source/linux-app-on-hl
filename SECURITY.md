@@ -11,6 +11,8 @@
 
 ## 运行时
 
+- 适配包可以携带随应用签名的 Mac 动态库。这些组件以当前用户的权限运行，请核实来源后再安装。
+
 - 启用 GPU 的适配包使用独立的本机会话套接字传递图形命令，并通过共享内存和 Metal 呈现窗口。安装器按清单校验下载的 MoltenVK 软件包，提取动态库及许可。图形助手和窗口组件均以当前用户身份运行。
 
 - 各应用使用独立的进程、数据路径和显示会话，宿主进程以同一位 macOS 用户的身份运行。hl 的 `--isolated` 和路径绑定控制 Linux 程序可以访问的目录。具体读写范围由适配脚本决定。
@@ -30,7 +32,7 @@
 
 ## English summary
 
-Use trusted applications and profiles. Profile scripts run as your macOS user. The guest can access the network and exchange clipboard text and images with macOS. Per-app data directories and private display sockets limit exposure. The Xpra parser thread cannot load its seccomp filter under hl. A profile may use `--no-sandbox` for a helper process. See the [release notes](https://github.com/hanger-source/linux-app-on-hl/releases) for application-specific restrictions.
+Use trusted applications and profiles. Profile scripts and any bundled Mac libraries run as your macOS user. The guest can access the network and exchange clipboard text and images with macOS. Per-app data directories and private display sockets limit exposure. The Xpra parser thread cannot load its seccomp filter under hl. A profile may use `--no-sandbox` for a helper process. See the [release notes](https://github.com/hanger-source/linux-app-on-hl/releases) for application-specific restrictions.
 
 GPU-enabled profiles send graphics commands over a per-session local socket and use shared memory and Metal to present windows. The installer verifies the pinned MoltenVK archive and extracts the library and license. The GPU worker runs as the current user.
 

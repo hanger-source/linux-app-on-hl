@@ -203,6 +203,18 @@ function assemble(app, plan, program, runtime) {
         fs.linkSync(path.join(src, file), path.join(resources, name, file));
     }
   }
+  // Profile-specific native code belongs inside the signed app. Never
+  // replace shared frameworks or load Mac code from a guest data mount.
+  for (const lib of plan.profile.hostLibraries ?? []) {
+    if (typeof lib !== 'string' || !/^lib[A-Za-z0-9_+-]+\.dylib$/.test(lib))
+      throw new Error('适配包中的 Mac 组件名称无效。');
+    const file = path.join(profileDir, 'macos', lib);
+    const dest = path.join(contents, 'Frameworks', lib);
+    if (!fs.lstatSync(file).isFile() || fs.lstatSync(dest, { throwIfNoEntry: false }))
+      throw new Error('适配包中的 Mac 组件无效或同名组件已经存在。');
+    run('/usr/bin/codesign', ['--verify', '--strict', file]);
+    fs.renameSync(file, dest);
+  }
   fs.renameSync(profileDir, path.join(resources, 'profile'));
   fs.renameSync(program, path.join(resources, 'program'));
   makeIcon(plan, path.join(resources, 'AppIcon.icns'));

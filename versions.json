@@ -1,5 +1,5 @@
 {
-  "version": "0.2.6",
+  "version": "0.2.7",
   "hyper-linux": {
     "repo": "https://github.com/hanger-source/hyper-linux",
     "base": "8048a96ba0abc7e2f548da684690bf415c99214e",
