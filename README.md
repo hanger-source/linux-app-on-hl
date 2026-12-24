@@ -12,12 +12,12 @@
 
 需要 Apple Silicon、macOS 27.2 或更新版本、网络连接和约 5 GiB 可用空间。安装时无需 Homebrew、XQuartz、编译工具或管理员权限。
 
-1. 从应用官方渠道获取 **ARM64 deb**。在 [v0.2.7 发布页](https://github.com/hanger-source/linux-app-on-hl/releases/tag/v0.2.7)查看支持范围和已知限制。适配包以原始 deb 的 SHA-256 命名，安装器会自动匹配。
-2. 下载同一发布页的 [macOS ARM64 安装器](https://github.com/hanger-source/linux-app-on-hl/releases/download/v0.2.7/linux-app-on-hl-0.2.7-macos-arm64.zip)，按 [SHA256SUMS](https://github.com/hanger-source/linux-app-on-hl/releases/download/v0.2.7/SHA256SUMS) 的 ZIP 条目核对后解压。运行组件和适配包会自动下载。
+1. 从应用官方渠道获取 **ARM64 deb**。在 [v0.2.8 发布页](https://github.com/hanger-source/linux-app-on-hl/releases/tag/v0.2.8)查看支持范围和已知限制。适配包以原始 deb 的 SHA-256 命名，安装器会自动匹配。
+2. 下载同一发布页的 [macOS ARM64 安装器](https://github.com/hanger-source/linux-app-on-hl/releases/download/v0.2.8/linux-app-on-hl-0.2.8-macos-arm64.zip)，按 [SHA256SUMS](https://github.com/hanger-source/linux-app-on-hl/releases/download/v0.2.8/SHA256SUMS) 的 ZIP 条目核对后解压。运行组件和适配包会自动下载。
 3. 用普通用户打开终端，执行以下命令。将示例中的 `app_arm64.deb` 换成实际文件名，也可以把文件拖入终端填入路径。
 
 ```sh
-cd ~/Downloads/linux-app-on-hl-0.2.7-macos-arm64
+cd ~/Downloads/linux-app-on-hl-0.2.8-macos-arm64
 ./install.zsh ~/Downloads/app_arm64.deb
 ```
 
@@ -39,6 +39,8 @@ cd ~/Downloads/linux-app-on-hl-0.2.7-macos-arm64
 | `--icon` | 使用本地 `.icns` 或正方形 `.png` 文件 |
 
 系统窗口预览会用自定义名称代替程序的默认标题。文档、网页和对话框的独立标题会保留。
+
+按 `⌘M` 或选择「窗口 → 最小化」可将当前窗口缩到 Dock。使用自绘标题栏的应用也可以这样操作。
 
 上例的 Mac 主进程是 `Workbench`。Linux 应用及其派生进程共用 `工作台-app`，可通过 PID 区分。独立启动的组件分别使用 `工作台-Xorg`、`工作台-Xpra`、`工作台-node` 等名称。
 

@@ -12,12 +12,12 @@ Graphics-enabled profiles can use Mesa Venus and MoltenVK to submit Vulkan comma
 
 You need Apple Silicon, macOS 27.2 or later, a network connection and about 5 GiB of free space. Installation requires no Homebrew, XQuartz, build tools or administrator privileges.
 
-1. Get the **ARM64 deb** from the application publisher. Check the [v0.2.7 release notes](https://github.com/hanger-source/linux-app-on-hl/releases/tag/v0.2.7) for supported package hashes and limitations. The installer matches the original deb's SHA-256 to a profile filename.
-2. Download the [macOS ARM64 installer](https://github.com/hanger-source/linux-app-on-hl/releases/download/v0.2.7/linux-app-on-hl-0.2.7-macos-arm64.zip). Verify the ZIP against its entry in [SHA256SUMS](https://github.com/hanger-source/linux-app-on-hl/releases/download/v0.2.7/SHA256SUMS) and extract it. The installer fetches the matching profile and runtime automatically.
+1. Get the **ARM64 deb** from the application publisher. Check the [v0.2.8 release notes](https://github.com/hanger-source/linux-app-on-hl/releases/tag/v0.2.8) for supported package hashes and limitations. The installer matches the original deb's SHA-256 to a profile filename.
+2. Download the [macOS ARM64 installer](https://github.com/hanger-source/linux-app-on-hl/releases/download/v0.2.8/linux-app-on-hl-0.2.8-macos-arm64.zip). Verify the ZIP against its entry in [SHA256SUMS](https://github.com/hanger-source/linux-app-on-hl/releases/download/v0.2.8/SHA256SUMS) and extract it. The installer fetches the matching profile and runtime automatically.
 3. Open Terminal as a regular user. Replace `app_arm64.deb` below with the actual filename or drag the package into Terminal to insert its path.
 
 ```sh
-cd ~/Downloads/linux-app-on-hl-0.2.7-macos-arm64
+cd ~/Downloads/linux-app-on-hl-0.2.8-macos-arm64
 ./install.zsh ~/Downloads/app_arm64.deb
 ```
 
@@ -39,6 +39,8 @@ Project binaries are signed ad hoc and have not been notarized by Apple. Apps ca
 | `--icon` | Uses a local `.icns` file or square `.png` image |
 
 The installed name replaces the default app title in macOS window previews. Document, web page and dialog titles stay intact.
+
+Press `⌘M` or choose **Window → Minimize** to send the current window to the Dock. This also works in apps that draw their own title bars.
 
 In this example the Mac process is `Workbench`. The Linux application and its child processes share the name `My Desk-app`. Use their PIDs to tell them apart. Independently launched components have names such as `My Desk-Xorg`, `My Desk-Xpra` and `My Desk-node`.
 
