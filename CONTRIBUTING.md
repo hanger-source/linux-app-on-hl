@@ -61,7 +61,9 @@ python3.14 -B build/release.py --hl ../hyper-linux --xpra ../xpra \
 
 ### 接入默认浏览器和原生文件面板
 
-运行环境提供 [xdg-open](guest/xdg-open)，并将 HTTP 和 HTTPS 的 GIO 默认处理器注册为同一入口。应用也可以直接调用 [OpenURI](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.OpenURI.html) 的 `OpenURI` 方法。仅支持版本 1 的网页打开操作，不提供应用选择器。使用下方会话接入方式时默认开启，可在调用 `prepareFiles` 时传入 `openBrowser: false` 关闭。应用应保留 `/usr/bin`、`/etc/xdg`、`/usr/share` 的命令与桌面配置查找路径。
+HTTP 和 HTTPS 的 [GIO 默认处理器](guest/io.github.laoh.Browser.desktop) 通过 D-Bus 直接调用会话中的 `org.freedesktop.Application.Open`，每次接收一个链接，无需创建子进程。显式执行 [xdg-open](guest/xdg-open.c) 的应用会启动一个 ARM64 原生程序，它使用运行环境已有的 libsystemd 调用同一个方法，等 Mac 接受请求后返回成功。应用也可以直接调用 [OpenURI](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.OpenURI.html) 的 `OpenURI` 方法。仅支持版本 1 的网页打开操作，不提供应用选择器。
+
+使用下方会话接入方式时默认开启浏览器功能，可在调用 `prepareFiles` 时传入 `openBrowser: false` 关闭。应用应保留 `/usr/bin`、`/etc/xdg`、`/usr/share` 的命令与桌面配置查找路径。
 
 先确认目标应用使用 [XDG FileChooser](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.FileChooser.html) 的 `OpenFile`、`SaveFile` 或 [FileManager1](https://www.freedesktop.org/wiki/Specifications/file-manager-interface/) 的 `ShowItems`、`ShowFolders`。自绘窗口、批量保存 `SaveFiles` 和自定义选项 `choices` 不在当前支持范围内。
 

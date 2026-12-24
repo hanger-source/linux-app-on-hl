@@ -3,5 +3,6 @@ Type=Application
 Name=Mac Default Browser
 Name[zh_CN]=Mac 默认浏览器
 NoDisplay=true
+DBusActivatable=true
 Exec=/usr/bin/xdg-open %u
 MimeType=x-scheme-handler/http;x-scheme-handler/https;

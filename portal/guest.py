@@ -17,10 +17,17 @@ MANAGER_PATH = "/org/freedesktop/FileManager1"
 REQUEST = "org.freedesktop.portal.Request"
 CHOOSER = "org.freedesktop.portal.FileChooser"
 OPEN_URI = "org.freedesktop.portal.OpenURI"
+APPLICATION = "org.freedesktop.Application"
+BROWSER = "io.github.laoh.Browser"
 DBUS = "org.freedesktop.DBus"
 
 INTERFACES = Gio.DBusNodeInfo.new_for_xml("""
 <node>
+  <interface name="org.freedesktop.Application">
+    <method name="Open">
+      <arg type="as" direction="in"/><arg type="a{sv}" direction="in"/>
+    </method>
+  </interface>
   <interface name="org.freedesktop.portal.OpenURI">
     <property name="version" type="u" access="read"/>
     <method name="OpenURI">
@@ -64,7 +71,7 @@ class Desktop:
         self.bus.set_exit_on_close(False)
         self.registrations = []
         self.requests = {}
-        self.manager = {}
+        self.calls = {}
         self.channel = None
         self.ready = False
         self.listener = socket.socket(socket.AF_UNIX)
@@ -107,6 +114,7 @@ class Desktop:
                 interfaces.append(CHOOSER)
             if "browser" in self.features:
                 interfaces.append(OPEN_URI)
+                self._export(BROWSER, "/" + BROWSER.replace(".", "/"), APPLICATION)
             if interfaces:
                 self._export(DESKTOP, PATH, *interfaces)
             if "reveal" in self.features:
@@ -117,8 +125,8 @@ class Desktop:
 
         request_id = message["id"]
         status = message["status"]
-        if request_id in self.manager:
-            invocation = self.manager.pop(request_id)
+        if request_id in self.calls:
+            invocation = self.calls.pop(request_id)
             if status:
                 error(invocation, "AccessDenied")
             else:
@@ -140,15 +148,22 @@ class Desktop:
         if parameters.get_size() > 65536:
             return error(invocation, "LimitsExceeded")
         request_id = os.urandom(12).hex()
-        if interface == MANAGER:
+        if interface in (MANAGER, APPLICATION):
             uris, _ = parameters.unpack()
-            if not 1 <= len(uris) <= 128 or len(self.manager) >= 8:
+            if not 1 <= len(uris) <= 128 or len(self.calls) >= 8:
                 return error(invocation, "LimitsExceeded")
+            if interface == APPLICATION:
+                # One URL per activation, just like the desktop entry's %u.
+                if len(uris) != 1:
+                    return error(invocation, "InvalidArgs")
+                message = {"op": "browser", "uri": uris[0]}
+            else:
+                message = {"op": method, "uris": uris}
             try:
-                self.channel.send({"op": method, "id": request_id, "uris": uris})
+                self.channel.send({"id": request_id, **message})
             except ValueError:
                 return error(invocation, "LimitsExceeded")
-            self.manager[request_id] = invocation
+            self.calls[request_id] = invocation
             return
 
         if len(self.requests) >= 8:
@@ -211,9 +226,9 @@ class Desktop:
             for key in list(self.requests):
                 self._finish(key, 2)
         self.requests.clear()
-        for invocation in self.manager.values():
+        for invocation in self.calls.values():
             error(invocation, "Disconnected")
-        self.manager.clear()
+        self.calls.clear()
         for registration in self.registrations:
             self.bus.unregister_object(registration)
         self.registrations.clear()

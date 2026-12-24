@@ -36,12 +36,11 @@ def prepare_root(root):
     (root / "etc/profile").write_text("export PATH=/usr/bin:/bin\n")
     (root / "etc/os-release").write_text('ID=debian\nVERSION_ID="12"\nVERSION_CODENAME=bookworm\n')
     shutil.copyfile(ROOT / "guest/xorg-dummy.conf", root / "etc/X11/xorg.conf")
-    for destination in ("usr/bin/xdg-open", "usr/share/applications/laoh-browser.desktop",
+    for destination in ("usr/share/applications/io.github.laoh.Browser.desktop",
                         "etc/xdg/mimeapps.list"):
         target = root / destination
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / "guest" / target.name, target)
-    (root / "usr/bin/xdg-open").chmod(0o755)
 
 
 def build_driver(source, xpra, root, headers, work):
@@ -66,12 +65,13 @@ def build_driver(source, xpra, root, headers, work):
     shutil.copyfile(driver / "COPYING", doc / "copyright")
 
 
-def build_display_test(root, output, work):
-    obj = work / "check.o"
+def build_program(source, root, output, work, *libraries):
+    obj = work / (output.name + ".o")
+    output.parent.mkdir(parents=True, exist_ok=True)
     run("xcrun", "clang", "--target=" + ARCH, "-fno-stack-protector", "-ffreestanding",
-        "-O2", "-Wall", "-Wextra", "-Werror", "-c", ROOT / "tests/check-guest-mitshm.c", "-o", obj)
+        "-O2", "-Wall", "-Wextra", "-Werror", "-c", ROOT / source, "-o", obj)
     run("ld.lld", "-e", "_start", "--dynamic-linker=/lib/ld-linux-aarch64.so.1",
-        obj, root / "usr/lib" / ARCH / "libxcb-shm.so.0", root / "usr/lib" / ARCH / "libxcb.so.1",
+        obj, *(root / "usr/lib" / ARCH / lib for lib in libraries),
         root / "lib" / ARCH / "libc.so.6", "-o", output)
 
 
@@ -86,9 +86,11 @@ def build_root(packages, work, xpra, runtime):
         name = package.name.split("_")[0]
         if name in HEADERS:
             extract_deb(package, headers)
-        elif name in {"libc6", "libxcb1", "libxcb-shm0"}:
+        elif name in {"libc6", "libxcb1", "libxcb-shm0", "libsystemd0"}:
             extract_deb(package, libraries)
     root = runtime / "root"
     prepare_root(root)
     build_driver(next(p for p in packages if p.name.endswith(".orig.tar.gz")), xpra, root, headers, work)
-    build_display_test(libraries, runtime / "bin/check-guest-mitshm", work)
+    build_program("tests/check-guest-mitshm.c", libraries, runtime / "bin/check-guest-mitshm",
+                  work, "libxcb-shm.so.0", "libxcb.so.1")
+    build_program("guest/xdg-open.c", libraries, root / "usr/bin/xdg-open", work, "libsystemd.so.0")

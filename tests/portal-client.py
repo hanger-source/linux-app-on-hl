@@ -99,8 +99,12 @@ refused = "https://refused.test/private-query"
 failed = subprocess.run(["xdg-open", refused], capture_output=True, timeout=12)
 assert failed.returncode == 4 and refused.encode() not in failed.stderr + failed.stdout
 for scheme in ("http", "https"):
-    assert Gio.AppInfo.get_default_for_uri_scheme(scheme).get_id() == "laoh-browser.desktop"
-assert Gio.AppInfo.launch_default_for_uri("https://example.org/from-gio?x=%20&y=1#part", None)
+    assert Gio.AppInfo.get_default_for_uri_scheme(scheme).get_id() == "io.github.laoh.Browser.desktop"
+# Only a spawned handler would inherit this unusable bus address. The
+# existing connection must deliver the link to the desktop service itself.
+context = Gio.AppLaunchContext()
+context.setenv("DBUS_SESSION_BUS_ADDRESS", "unix:path=/run/no-browser-bus")
+assert Gio.AppInfo.launch_default_for_uri("https://example.org/from-gio?x=%20&y=1#part", context)
 first, second = choose("multiple", multiple=GLib.Variant("b", True),
                        filters=GLib.Variant("a(sa(us))", [("Text", [(0, "*.txt")])]))
 assert first.read_text() == "一" and second.read_text() == "二"
