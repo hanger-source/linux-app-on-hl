@@ -10,12 +10,12 @@
 
 需要 Apple Silicon、macOS 27.2 或更新版本、网络连接和约 5 GiB 可用空间。安装时无需 Homebrew、XQuartz、编译工具或管理员权限。
 
-1. 查看 [v0.2.2 发布页](https://github.com/hanger-source/linux-app-on-hl/releases/tag/v0.2.2)列出的应用、版本和已知限制，从应用官方渠道获取对应的 **ARM64 deb**。安装器只接受清单中 SHA-256 匹配的软件包。
-2. 下载同一发布页的 [macOS ARM64 安装器](https://github.com/hanger-source/linux-app-on-hl/releases/download/v0.2.2/linux-app-on-hl-0.2.2-macos-arm64.zip)，按 [SHA256SUMS](https://github.com/hanger-source/linux-app-on-hl/releases/download/v0.2.2/SHA256SUMS) 的 ZIP 条目核对后解压。运行组件和适配包会自动下载。
+1. 查看 [v0.2.3 发布页](https://github.com/hanger-source/linux-app-on-hl/releases/tag/v0.2.3)列出的应用、版本和已知限制，从应用官方渠道获取对应的 **ARM64 deb**。安装器只接受清单中 SHA-256 匹配的软件包。
+2. 下载同一发布页的 [macOS ARM64 安装器](https://github.com/hanger-source/linux-app-on-hl/releases/download/v0.2.3/linux-app-on-hl-0.2.3-macos-arm64.zip)，按 [SHA256SUMS](https://github.com/hanger-source/linux-app-on-hl/releases/download/v0.2.3/SHA256SUMS) 的 ZIP 条目核对后解压。运行组件和适配包会自动下载。
 3. 用普通用户打开终端，执行以下命令。将示例中的 `app_arm64.deb` 换成实际文件名，也可以把文件拖入终端填入路径。
 
 ```sh
-cd ~/Downloads/linux-app-on-hl-0.2.2-macos-arm64
+cd ~/Downloads/linux-app-on-hl-0.2.3-macos-arm64
 ./install.zsh ~/Downloads/app_arm64.deb
 ```
 
@@ -42,6 +42,10 @@ macOS 短进程名最多 16 字节，安装器会缩短过长的前缀。部分�
 
 首次安装时，默认名称来自适配包，图标来自应用安装包。要改名、换图标或升级，请先退出应用，再运行安装器。省略的选项沿用已保存的名称和现有图标。安装器按应用标识管理安装记录，改名不会创建第二份数据。
 
+## 用 Mac 默认浏览器打开链接
+
+接入桌面接口的应用可以通过“在默认浏览器中打开”把 HTTP 和 HTTPS 链接交给 Mac。应用自行显示的内置网页和小程序仍在应用里运行。浏览器使用 Mac 上自己的登录状态和历史记录。v0.2.2 及更早的运行环境不包含这个接口。
+
 ## 使用 Mac 文件面板
 
 启用[文件接口](portal)的应用可以调用 macOS 的打开和保存面板，也可以让 Finder 显示文件位置。实际可用的入口取决于适配包和应用调用的 Linux 接口。应用自绘的文件浏览器仍保留原界面。
@@ -63,12 +67,12 @@ flowchart TB
         I["Fcitx5 拼音"] -->|D-Bus| W["Linux 应用"]
         W -->|X11| X["Xorg dummy"]
         X --> S["Xpra 服务端"]
-        W -->|D-Bus| F["文件选择与定位"]
+        W -->|D-Bus| F["文件选择、定位和网页链接"]
     end
     subgraph mac["macOS"]
         direction LR
         M["Xpra Mac 客户端"] --> A["原生窗口和菜单"]
-        M --> P["打开、保存面板和 Finder"]
+        M --> P["文件面板、Finder 和默认浏览器"]
     end
     linux <-->|本地 Unix 套接字| mac
 ```
@@ -79,7 +83,7 @@ flowchart TB
 | --- | --- |
 | [安装器](installer) | 在本机匹配软件包，校验并安装运行组件和适配包，生成和更新 `.app` |
 | [共享运行环境](versions.json) | 按版本固定两个 Fork 的提交及配套依赖。更新分支不会改变已安装的应用 |
-| [文件接口](portal) | 接收 XDG FileChooser 和 FileManager1 请求，按当前应用、会话和用户选择提供文件访问 |
+| [桌面接口](portal) | 通过 OpenURI 打开网页，通过 FileChooser 和 FileManager1 提供按应用和会话隔离的文件访问 |
 | [应用适配包](https://github.com/hanger-source/linux-app-on-hl/releases) | 每个受支持的软件包对应一个 `*-profile.tar.gz`，包含安装元信息、默认名称、路径和会话脚本，仅随 Release 分发 |
 
 应用本体由用户提供。安装器从 GitHub Releases 获取项目构建的组件，从 Node.js、Xpra 和 Debian 上游获取固定版本的依赖，逐包校验后在本机组装。新增适配和本地构建见[贡献指南](CONTRIBUTING.md)。

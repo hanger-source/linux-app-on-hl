@@ -13,6 +13,7 @@ BUS = Gio.bus_get_sync(Gio.BusType.SESSION, None)
 PORTAL = "org.freedesktop.portal.Desktop"
 PATH = "/org/freedesktop/portal/desktop"
 CHOOSER = "org.freedesktop.portal.FileChooser"
+OPEN_URI = "org.freedesktop.portal.OpenURI"
 REQUEST = "org.freedesktop.portal.Request"
 MANAGER = "org.freedesktop.FileManager1"
 
@@ -22,7 +23,7 @@ def call(dest, path, interface, method, signature, args):
                          None, Gio.DBusCallFlags.NONE, 5000, None).unpack()
 
 
-def choose(label, **options):
+def request(interface, method, value, label, **options):
     handle = PATH + "/request/" + BUS.get_unique_name()[1:].replace(".", "_") + "/" + label
     loop = GLib.MainLoop()
     replies = []
@@ -31,24 +32,31 @@ def choose(label, **options):
         replies.append(args[-1].unpack())
         loop.quit()
 
-    sub = BUS.signal_subscribe(None, REQUEST, "Response", handle, None, 0, response)
+    sub = BUS.signal_subscribe(PORTAL, REQUEST, "Response", handle, None, 0, response)
     try:
-        method = "SaveFile" if label == "save" else "OpenFile"
         options["handle_token"] = GLib.Variant("s", label)
-        assert call(PORTAL, PATH, CHOOSER, method, "(ssa{sv})", ("", label, options)) == (handle,)
+        assert call(PORTAL, PATH, interface, method, "(ssa{sv})", ("", value, options)) == (handle,)
         if label == "close":
             call(PORTAL, handle, REQUEST, "Close", "()", ())
             return
         loop.run()  # The host enforces a deadline on the entire client.
-        status, results = replies[0]
-        if label == "cancel":
-            assert status == 1 and not results
-            return
-        assert status == 0
-        assert all(uri.startswith("file:///run/doc/") for uri in results["uris"])
-        return [Path(unquote(urlsplit(uri).path)) for uri in results["uris"]]
+        return replies[0]
     finally:
         BUS.signal_unsubscribe(sub)
+
+
+def choose(label, **options):
+    method = "SaveFile" if label == "save" else "OpenFile"
+    reply = request(CHOOSER, method, label, label, **options)
+    if label == "close":
+        return
+    status, results = reply
+    if label == "cancel":
+        assert status == 1 and not results
+        return
+    assert status == 0
+    assert all(uri.startswith("file:///run/doc/") for uri in results["uris"])
+    return [Path(unquote(urlsplit(uri).path)) for uri in results["uris"]]
 
 
 def show(uris, method="ShowItems"):
@@ -78,8 +86,21 @@ while call("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBu
         raise TimeoutError("FileChooser was not registered")
     time.sleep(.02)
 assert call(PORTAL, PATH, "org.freedesktop.DBus.Properties", "Get", "(ss)", (CHOOSER, "version")) == (3,)
+assert call(PORTAL, PATH, "org.freedesktop.DBus.Properties", "Get", "(ss)", (OPEN_URI, "version")) == (1,)
 assert not Path("/run/sockets/files").exists()
 assert not Path("/run/doc/grants").exists()
+assert request(OPEN_URI, "OpenURI", "https://example.org/中文?a=1&b=%2F#x", "browser") == (0, {})
+for uri in ("file:///etc/passwd", "mailto:someone@example.org", "custom://example.org",
+            "https:///missing", "http://a@b.test", "https://a.test/\nheader",
+            "https://%2fpath", "http://%20", "https://example.org:65536/"):
+    assert request(OPEN_URI, "OpenURI", uri, "invalid") == (2, {})
+subprocess.run(["xdg-open", "http://example.org:8080/a?b=1&c=2#part"], check=True, timeout=12)
+refused = "https://refused.test/private-query"
+failed = subprocess.run(["xdg-open", refused], capture_output=True, timeout=12)
+assert failed.returncode == 4 and refused.encode() not in failed.stderr + failed.stdout
+for scheme in ("http", "https"):
+    assert Gio.AppInfo.get_default_for_uri_scheme(scheme).get_id() == "laoh-browser.desktop"
+assert Gio.AppInfo.launch_default_for_uri("https://example.org/from-gio?x=%20&y=1#part", None)
 first, second = choose("multiple", multiple=GLib.Variant("b", True),
                        filters=GLib.Variant("a(sa(us))", [("Text", [(0, "*.txt")])]))
 assert first.read_text() == "一" and second.read_text() == "二"

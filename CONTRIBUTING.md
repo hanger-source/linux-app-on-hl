@@ -9,7 +9,7 @@
 | Linux ELF、系统调用、文件与套接字语义 | [hyper-linux 的 linux-app-on-hl 分支](https://github.com/hanger-source/hyper-linux/tree/linux-app-on-hl) |
 | macOS 进程的命名 | 本仓库的[安装器](installer/install.mjs)负责生成启动入口，适配包负责按角色启动 |
 | 通用窗口、尺寸、焦点、浮层和剪贴板 | [xpra 的 linux-app-on-hl 分支](https://github.com/hanger-source/xpra/tree/linux-app-on-hl) |
-| 在线安装、共享运行库、Mac 入口、文件选择和 Finder | 本仓库的 `main` |
+| 在线安装、共享运行库、Mac 入口、文件选择、Finder 和默认浏览器 | 本仓库的 `main` |
 | 应用适配、支持的包、启动流程和默认名称 | 对应 Release 的独立 `*-profile.tar.gz` 附件 |
 
 [versions.json](versions.json) 记录上游基线、两个 Fork 的准确提交及供应商包。每个 Fork 可独立合入上游变更和维护本地修复。主仓库只在重新验收后更新引用。版本变化要重新构建发布附件，避免替换同一 URL 下的文件。
@@ -59,14 +59,16 @@ python3.14 -B build/release.py --hl ../hyper-linux --xpra ../xpra \
 
 启动器从 AppKit 读取桌面边界，给适配脚本传入以点为单位的 `LAOH_DESKTOP_WIDTH`、`LAOH_DESKTOP_HEIGHT` 和最大的 `LAOH_DESKTOP_SCALE`。适配脚本按应用需要换算像素，无需另启进程查询显示器。
 
-### 接入原生文件面板
+### 接入默认浏览器和原生文件面板
+
+运行环境提供 [xdg-open](guest/xdg-open)，并将 HTTP 和 HTTPS 的 GIO 默认处理器注册为同一入口。应用也可以直接调用 [OpenURI](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.OpenURI.html) 的 `OpenURI` 方法。仅支持版本 1 的网页打开操作，不提供应用选择器。使用下方会话接入方式时默认开启，可在调用 `prepareFiles` 时传入 `openBrowser: false` 关闭。应用应保留 `/usr/bin`、`/etc/xdg`、`/usr/share` 的命令与桌面配置查找路径。
 
 先确认目标应用使用 [XDG FileChooser](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.FileChooser.html) 的 `OpenFile`、`SaveFile` 或 [FileManager1](https://www.freedesktop.org/wiki/Specifications/file-manager-interface/) 的 `ShowItems`、`ShowFolders`。自绘窗口、批量保存 `SaveFiles` 和自定义选项 `choices` 不在当前支持范围内。
 
-1. 在适配脚本中从运行环境的 `share/portal/session.mjs` 导入 [prepareFiles](portal/session.mjs)，传入运行目录、独立会话目录、映射到 `/home/user` 的宿主目录、Linux 会话总线套接字路径、`profile.fileAccess` 和离屏检查标记。返回 `null` 时不启用文件接口。
+1. 在适配脚本中从运行环境的 `share/portal/session.mjs` 导入 [prepareFiles](portal/session.mjs)，传入运行目录、独立会话目录、映射到 `/home/user` 的宿主目录、Linux 会话总线套接字路径、`profile.fileAccess` 和离屏检查标记。仅打开网页时可省略文件权限。两类功能都关闭时返回 `null`。
 2. Linux 显示进程应用 `displayBind` 和 `displayEnv`，将 `/opt/laoh` 加入 `PYTHONPATH`。在 Python 参数中的 Xpra 脚本路径前插入 `displayArgs`。[Linux 端](portal/guest.py)复用 Xpra 的 GLib 事件循环。会话总线应使用私有 Unix 套接字并启用 EXTERNAL 认证。
 3. Mac 渲染进程合入 `rendererEnv`，将运行目录下的 `share` 加入 `PYTHONPATH`。在主线程启动事件循环前调用 [portal.host.connect()](portal/host.py)，退出时调用返回对象的 `close()`。
-4. 收到 `LAOH file portal ready` 后启动应用。应用沿用会话总线，增加 `--bind` 和 `guestBind`。不要将会话根目录、授权记录或渲染进程的套接字挂给应用。GTK 的 `GtkFileChooserNative` 可在应用环境中设置 `GTK_USE_PORTAL=1`，带相应平台主题的 Qt 应用可设置 `QT_QPA_PLATFORMTHEME=xdgdesktopportal`。逐个确认目标应用的实际入口。
+4. 收到 `LAOH file portal ready` 后启动应用。应用沿用会话总线，仅在有 `guestBind` 时增加 `--bind` 和对应参数。不要将会话根目录、授权记录或渲染进程的套接字挂给应用。GTK 的 `GtkFileChooserNative` 可在应用环境中设置 `GTK_USE_PORTAL=1`，带相应平台主题的 Qt 应用可设置 `QT_QPA_PLATFORMTHEME=xdgdesktopportal`。逐个确认目标应用的实际入口。
 
 [文件映射](portal/documents.py)返回 `file:///run/doc/<令牌>/<文件名>`。单个请求最多选择 128 项，会话最多保留 4096 份授权。保存时临时同级文件放在会话目录，使用原子替换的应用跨卷保存时可能失败。文件操作和路径记录的范围见[安全说明](SECURITY.md)。
 
@@ -78,7 +80,7 @@ python3.14 -B build/release.py --hl ../hyper-linux --xpra ../xpra \
 ./tests/verify-install.zsh dist/local ~/Downloads/app_arm64.deb
 ```
 
-安装验收还会运行 [verify-portal.zsh](tests/verify-portal.zsh)，也可单独传入一份已安装的运行环境目录。它在私有 Xorg 和 D-Bus 会话中运行真实 GTK 和 GIO 客户端，检查 AppKit 面板配置、文件授权、子进程访问、原子替换、取消和 Finder 路径限制。选择结果用临时文件提供，Finder 调用只记录目的路径。真实面板显示、用户确认和 Finder 激活需在目标应用中另行验证。
+安装验收还会运行 [verify-portal.zsh](tests/verify-portal.zsh)，也可单独传入本次构建的运行环境目录。它在私有 Xorg 和 D-Bus 会话中运行真实 GTK 和 GIO 客户端，检查 AppKit 面板配置、文件授权、子进程访问、原子替换、取消、Finder 路径限制和网页链接交接。测试用临时文件模拟选择，只在内存中核对 Finder 目标和浏览器地址。真实面板显示、Finder 激活和外部浏览器启动需在目标应用中另行验证。
 
 已安装的应用也可以独立执行离屏检查。将 `app` 设为实际应用路径，入口名称从应用的 `Info.plist` 读取。
 

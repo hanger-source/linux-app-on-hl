@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Run with the packaged Mac Python. Use real Linux GTK, D-Bus, hl and AppKit
-configuration, but supply the selection and record Finder calls offscreen."""
+configuration, but supply the selection and record Finder and browser calls offscreen."""
 from contextlib import ExitStack
 import os
 from pathlib import Path
@@ -19,7 +19,7 @@ runtime, work = map(Path, sys.argv[1:])
 session = work / "s"
 root = runtime / "root"
 bus = "unix:path=/run/ime/bus"
-features = ["open", "save", "directory", "reveal"]
+features = ["open", "save", "directory", "reveal", "browser"]
 NSApplication.sharedApplication().setActivationPolicy_(NSApplicationActivationPolicyProhibited)
 
 
@@ -90,6 +90,7 @@ for path, text in [(first, "一"), (second, "二"), (other, "private"), (example
 (folder / "out").symlink_to(other)
 (session / "home/out").symlink_to(other)
 events = []
+links = []
 native = host.make_panel
 
 
@@ -120,6 +121,12 @@ class Selection:
         return NSURL.fileURLWithPath_(str(output))
 
 
+def record_browser(url):
+    links.append(str(url.absoluteString()))
+    return url.host() != "refused.test"
+
+
+host.open_browser = record_browser
 host.make_panel = Selection
 host.reveal = lambda paths, folders: events.append((paths, folders))
 with ExitStack() as cleanup:
@@ -143,16 +150,19 @@ with ExitStack() as cleanup:
                         "NO_AT_BRIDGE": "1", "GSETTINGS_BACKEND": "memory"})
     context = GLib.MainContext.default()
     deadline = time.monotonic() + 35
-    while client.poll() is None:
+    while client.poll() is None or (client.returncode == 0 and len(links) < 4):
         if time.monotonic() > deadline:
-            raise TimeoutError("File request timed out")
+            raise TimeoutError("Desktop request timed out")
         if context.pending():
             context.iteration(False)
         else:
             time.sleep(.004)
     assert client.returncode == 0, client.returncode
+    assert links == ["https://example.org/%E4%B8%AD%E6%96%87?a=1&b=%2F#x",
+                     "http://example.org:8080/a?b=1&c=2#part", "https://refused.test/private-query",
+                     "https://example.org/from-gio?x=%20&y=1#part"], links
     assert events == ["closed", ([first.resolve(), second.resolve()], False),
                       ([example.resolve()], False), ([folder.resolve()], True)], events
     assert first.read_text() == "一" and other.read_text() == "private"
     assert output.read_text() == "two" and (folder / "added").read_text() == "created"
-print("GTK, D-Bus, AppKit configuration, document access and Finder routing passed offscreen.")
+print("GTK, document access, Finder, OpenURI, xdg-open and GIO browser routing passed offscreen.")

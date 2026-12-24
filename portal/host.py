@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""AppKit file panels and Finder integration for one local application."""
+"""AppKit file panels, Finder and default browser for one local application."""
 import os
 from pathlib import Path
 import re
@@ -98,6 +98,26 @@ def reveal(paths, folders):
         workspace.activateFileViewerSelectingURLs_([NSURL.fileURLWithPath_(str(p)) for p in paths])
 
 
+def web_url(uri):
+    # Validate the URL object that Launch Services will actually receive.
+    if (not isinstance(uri, str) or not uri.isprintable() or "\\" in uri
+            or any(c.isspace() for c in uri) or not re.match(r"https?://", uri, re.I | re.ASCII)):
+        raise ValueError
+    url = NSURL.URLWithString_(uri)
+    if not url or url.user() is not None or url.password() is not None:
+        raise ValueError
+    # NSURL decodes escapes in host(), including embedded separators.
+    host, port = url.host(), url.port()
+    if (not host or not host.isprintable() or re.search(r"[\s/\\@?#%]", host)
+            or (port is not None and not 1 <= port <= 65535)):
+        raise ValueError
+    return url
+
+
+def open_browser(url):
+    return NSWorkspace.sharedWorkspace().openURL_(url)
+
+
 class FilePortal:
     def __init__(self, endpoint, documents, features, *, check=False):
         self.documents = documents
@@ -137,6 +157,10 @@ class FilePortal:
                 self.cancel()
             return
         try:
+            if op == "browser" and op in self.features:
+                opened = open_browser(web_url(request["uri"]))
+                self.channel.send({"id": key, "status": 0 if opened else 2})
+                return
             if op in ("ShowItems", "ShowFolders") and "reveal" in self.features:
                 paths = [self.documents.host(uri) for uri in request["uris"]]
                 reveal(paths, op == "ShowFolders")
@@ -175,13 +199,15 @@ class FilePortal:
             self._failure(key, exc)
 
     def _failure(self, key, error):
-        # Paths, titles and suggested filenames stay out of diagnostics.
-        print("File request failed:", type(error).__name__, flush=True)
+        # URLs, paths, titles and suggested filenames stay out of diagnostics.
+        print("Desktop request failed", type(error).__name__, flush=True)
         self.channel.send({"id": key, "status": 2})
 
 
 def connect():
     features = os.environ.pop("LAOH_PORTAL_FEATURES").split(",")
-    documents = Documents(os.environ.pop("LAOH_DOCUMENTS"), os.environ.pop("LAOH_GUEST_HOME"))
+    documents = None
+    if set(features) - {"browser"}:
+        documents = Documents(os.environ.pop("LAOH_DOCUMENTS"), os.environ.pop("LAOH_GUEST_HOME"))
     return FilePortal(os.environ.pop("LAOH_PORTAL_SOCKET"), documents, features,
                       check=os.environ.pop("LAOH_PORTAL_CHECK") == "1")

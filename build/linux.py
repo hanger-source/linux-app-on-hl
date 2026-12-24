@@ -36,6 +36,12 @@ def prepare_root(root):
     (root / "etc/profile").write_text("export PATH=/usr/bin:/bin\n")
     (root / "etc/os-release").write_text('ID=debian\nVERSION_ID="12"\nVERSION_CODENAME=bookworm\n')
     shutil.copyfile(ROOT / "guest/xorg-dummy.conf", root / "etc/X11/xorg.conf")
+    for destination in ("usr/bin/xdg-open", "usr/share/applications/laoh-browser.desktop",
+                        "etc/xdg/mimeapps.list"):
+        target = root / destination
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / "guest" / target.name, target)
+    (root / "usr/bin/xdg-open").chmod(0o755)
 
 
 def build_driver(source, xpra, root, headers, work):
