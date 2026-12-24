@@ -1,15 +1,15 @@
 {
-  "version": "0.2.3",
+  "version": "0.2.4",
   "hyper-linux": {
     "repo": "https://github.com/hanger-source/hyper-linux",
     "base": "8048a96ba0abc7e2f548da684690bf415c99214e",
-    "commit": "3a7f612d26e04b68d9b6d8e0f0818aa0801a9982"
+    "commit": "7468296dcc76bf48e451c446d7ee357b2a706e4b"
   },
   "xpra": {
     "repo": "https://github.com/hanger-source/xpra",
     "version": "7.0.3",
     "base": "7e2005eac357f3770e876002a03cd7f575f07b05",
-    "commit": "66f47f9f7dc33812ee07bca38d4e198bc9b66bbf",
+    "commit": "9bcfa1bb08f580d18b94a90f618932bc803f464f",
     "packages": [
       {
         "url": "https://xpra.org/dists/MacOS/arm64/Xpra-arm64-7.0.3-r0.pkg",
@@ -37,6 +37,12 @@
         "size": 789796
       }
     ]
+  },
+  "moltenVK": {
+    "version": "1.4.2",
+    "url": "https://mirrors.tuna.tsinghua.edu.cn/homebrew-bottles/molten-vk-1.4.2.arm64_tahoe.bottle.tar.gz",
+    "sha256": "5a83a9421fb588695613464a75ea469443f9aef72db475c3b2ae64dccc97c98a",
+    "size": 18812470
   },
   "node": {
     "url": "https://nodejs.org/dist/v22.22.3/node-v22.22.3-darwin-arm64.tar.gz",

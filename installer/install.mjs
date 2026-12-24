@@ -166,7 +166,7 @@ function installHelpers(contents, runtime, { name, profile }) {
   }
   prefix = prefix.trimEnd();
   for (const role of roles) {
-    const program = path.join(runtime, 'bin', role === 'node' ? 'node' : 'hl');
+    const program = path.join(runtime, 'bin', role === 'node' ? 'node' : role === 'GPU' ? 'hl-gpu' : 'hl');
     run('/bin/cp', ['-c', program, path.join(helpers, prefix + '-' + role)]);
   }
   return prefix;
@@ -193,6 +193,16 @@ function assemble(app, plan, program, runtime) {
   execFileSync('/usr/bin/plutil', ['-convert', 'xml1', '-o', info, '-'], { input: JSON.stringify(metadata) });
   fs.linkSync(path.join(runtime, 'runtime.json'), path.join(resources, 'runtime.json'));
   linkFrameworks(runtime, contents);
+  if (plan.profile.processRoles.includes('GPU')) {
+    for (const file of ['libHLSurface.dylib', 'libMoltenVK.dylib'])
+      fs.linkSync(path.join(runtime, 'Frameworks', file), path.join(contents, 'Frameworks', file));
+    for (const name of ['hl-surface', 'hl-vulkan']) {
+      const src = path.join(runtime, name);
+      fs.mkdirSync(path.join(resources, name));
+      for (const file of fs.readdirSync(src))
+        fs.linkSync(path.join(src, file), path.join(resources, name, file));
+    }
+  }
   fs.renameSync(profileDir, path.join(resources, 'profile'));
   fs.renameSync(program, path.join(resources, 'program'));
   makeIcon(plan, path.join(resources, 'AppIcon.icns'));

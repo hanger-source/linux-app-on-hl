@@ -15,6 +15,7 @@ import tempfile
 import zipfile
 
 import compile as native
+import graphics
 import linux
 import packages
 
@@ -54,7 +55,7 @@ def pack_runtime(runtime, output):
                 add_file(archive, file, name)
 
 
-def package_profiles(directories, output):
+def package_profiles(directories, output, xpra):
     # Keep the adapters out of the CLI and the shared runtime. Only the
     # package digest and the verified download descriptor travel in the CLI.
     index = {}
@@ -101,6 +102,13 @@ def package_profiles(directories, output):
                 source = directory / item
                 if source.resolve() != directory.resolve() / item or "\0" in source.read_text():
                     raise ValueError(f"Expected a regular UTF-8 file: {item}")
+                if item in native.XPRA_HOOKS:
+                    pinned = xpra / native.XPRA_ADAPTER / item
+                    if pinned.read_bytes() != source.read_bytes():
+                        raise ValueError(f"Profile differs from the pinned Xpra hook: {item}")
+                    source = pinned
+                if item.endswith(".py"):
+                    compile(source.read_bytes(), item, "exec")
                 add_file(archive, source, item)
         index[digest] = describe(target)
     return index
@@ -110,6 +118,7 @@ def make_installer(work, output, archive, profiles, debian):
     manifest = {
         "version": VERSION, "archive": describe(archive),
         "node": native.VERSIONS["node"], "xpra": native.VERSIONS["xpra"], "debian": debian,
+        "moltenVK": native.VERSIONS["moltenVK"],
     }
     digest = hashlib.sha256(json.dumps(manifest, sort_keys=True).encode()).hexdigest()
     manifest["id"] = VERSION + "-" + digest[:16]
@@ -142,10 +151,11 @@ def debian_inputs(selected):
 
 
 def build(args, work, output, cache):
-    profiles = package_profiles(args.profile, output)
     selected = packages.fetch(cache)
     runtime = work / "runtime"
     tree = native.prepare_forks(args.hl, args.xpra, work, runtime)
+    profiles = package_profiles(args.profile, output, tree)
+    graphics.stage(args.graphics, work / "hyper-linux", runtime)
     portal = runtime / "share" / "portal"
     portal.mkdir(parents=True)
     for name in ("session.mjs", "host.py", "guest.py", "channel.py", "documents.py"):
@@ -171,6 +181,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--hl", type=Path, required=True, help="hyper-linux checkout")
     parser.add_argument("--xpra", type=Path, required=True, help="Xpra checkout")
+    parser.add_argument("--graphics", type=Path, required=True, help="Pinned Venus and Metal build directory")
     parser.add_argument("--profile", type=Path, action="append", required=True,
                         help="Unpacked release profile directory (repeat for each supported package)")
     parser.add_argument("--output", type=Path, required=True, help="New directory for release assets")

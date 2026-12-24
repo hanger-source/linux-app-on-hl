@@ -6,16 +6,18 @@
 
 应用各自拥有独立的进程、显示会话和数据目录。使用同一版本运行环境的应用共用一份 hl、Xorg、Xpra、输入法和基础库。
 
+支持图形加速的适配包可用 Mesa Venus 和 MoltenVK 将 Vulkan 命令交给 Apple GPU。Xpra 通过共享内存传送窗口画面，Mac 客户端可用 Metal 显示。部分应用仍要把像素读回内存，CPU 占用取决于实际内容。
+
 ## 安装
 
 需要 Apple Silicon、macOS 27.2 或更新版本、网络连接和约 5 GiB 可用空间。安装时无需 Homebrew、XQuartz、编译工具或管理员权限。
 
-1. 查看 [v0.2.3 发布页](https://github.com/hanger-source/linux-app-on-hl/releases/tag/v0.2.3)列出的应用、版本和已知限制，从应用官方渠道获取对应的 **ARM64 deb**。安装器只接受清单中 SHA-256 匹配的软件包。
-2. 下载同一发布页的 [macOS ARM64 安装器](https://github.com/hanger-source/linux-app-on-hl/releases/download/v0.2.3/linux-app-on-hl-0.2.3-macos-arm64.zip)，按 [SHA256SUMS](https://github.com/hanger-source/linux-app-on-hl/releases/download/v0.2.3/SHA256SUMS) 的 ZIP 条目核对后解压。运行组件和适配包会自动下载。
+1. 查看 [v0.2.4 发布页](https://github.com/hanger-source/linux-app-on-hl/releases/tag/v0.2.4)列出的应用、版本和已知限制，从应用官方渠道获取对应的 **ARM64 deb**。安装器只接受清单中 SHA-256 匹配的软件包。
+2. 下载同一发布页的 [macOS ARM64 安装器](https://github.com/hanger-source/linux-app-on-hl/releases/download/v0.2.4/linux-app-on-hl-0.2.4-macos-arm64.zip)，按 [SHA256SUMS](https://github.com/hanger-source/linux-app-on-hl/releases/download/v0.2.4/SHA256SUMS) 的 ZIP 条目核对后解压。运行组件和适配包会自动下载。
 3. 用普通用户打开终端，执行以下命令。将示例中的 `app_arm64.deb` 换成实际文件名，也可以把文件拖入终端填入路径。
 
 ```sh
-cd ~/Downloads/linux-app-on-hl-0.2.3-macos-arm64
+cd ~/Downloads/linux-app-on-hl-0.2.4-macos-arm64
 ./install.zsh ~/Downloads/app_arm64.deb
 ```
 
@@ -86,7 +88,7 @@ flowchart TB
 | [桌面接口](portal) | 通过 OpenURI 打开网页，通过 FileChooser 和 FileManager1 提供按应用和会话隔离的文件访问 |
 | [应用适配包](https://github.com/hanger-source/linux-app-on-hl/releases) | 每个受支持的软件包对应一个 `*-profile.tar.gz`，包含安装元信息、默认名称、路径和会话脚本，仅随 Release 分发 |
 
-应用本体由用户提供。安装器从 GitHub Releases 获取项目构建的组件，从 Node.js、Xpra 和 Debian 上游获取固定版本的依赖，逐包校验后在本机组装。新增适配和本地构建见[贡献指南](CONTRIBUTING.md)。
+应用本体由用户提供。安装器从 GitHub Releases 获取项目构建的组件，从 Node.js、Xpra、Debian 和清华大学开源软件镜像站获取固定版本的依赖，逐包校验后在本机组装。新增适配和本地构建见[贡献指南](CONTRIBUTING.md)。
 
 ## 文件位置与卸载
 

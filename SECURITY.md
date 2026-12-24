@@ -11,6 +11,8 @@
 
 ## 运行时
 
+- 启用 GPU 的适配包使用独立的本机会话套接字传递图形命令，并通过共享内存和 Metal 呈现窗口。安装器按清单校验下载的 MoltenVK 软件包，提取动态库及许可。图形助手和窗口组件均以当前用户身份运行。
+
 - 各应用使用独立的进程、数据路径和显示会话，宿主进程以同一位 macOS 用户的身份运行。hl 的 `--isolated` 和路径绑定控制 Linux 程序可以访问的目录。具体读写范围由适配脚本决定。
 - 当前发布的会话允许联网，并读取宿主的 DNS 配置、证书包和时区。安装器不修改系统代理或防火墙。
 - 适配包通过 `fileAccess` 启用文件操作。打开文件仅授予读取权限，保存会允许应用写入或替换目标。选择文件夹并同意读写后，应用可以修改和删除其中的内容。只需要一个文件时，请直接选文件。应用可以将有权读取的内容复制到自己的数据目录或通过网络发送。
@@ -28,6 +30,8 @@
 ## English summary
 
 Use trusted applications and profiles. Profile scripts run as your macOS user. The guest can access the network and exchange clipboard text and images with macOS. Per-app data directories and private display sockets limit exposure. The Xpra parser thread cannot load its seccomp filter under hl. A profile may use `--no-sandbox` for a helper process. See the [release notes](https://github.com/hanger-source/linux-app-on-hl/releases) for application-specific restrictions.
+
+GPU-enabled profiles send graphics commands over a per-session local socket and use shared memory and Metal to present windows. The installer verifies the pinned MoltenVK archive and extracts the library and license. The GPU worker runs as the current user.
 
 Opening a file grants read access for the session. Saving can overwrite the destination. A folder grant allows changes and deletion throughout that folder. Apps may copy or transmit data they can read. Finder requests are limited to the app's private home and current selections. Session records containing host paths move to the Trash on exit.
 

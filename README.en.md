@@ -6,16 +6,18 @@ Run Linux ARM64 desktop apps on an Apple Silicon Mac. **hyper-linux** runs the L
 
 Each app has its own processes, display session and data directory. Apps using the same runtime version share the files for hl, Xorg, Xpra, the input method and the base libraries.
 
+Graphics-enabled profiles can use Mesa Venus and MoltenVK to submit Vulkan commands to the Apple GPU. Xpra can share window buffers with the Mac client for Metal presentation. Some apps still read pixels back into memory and use significant CPU time.
+
 ## Install
 
 You need Apple Silicon, macOS 27.2 or later, a network connection and about 5 GiB of free space. Installation requires no Homebrew, XQuartz, build tools or administrator privileges.
 
-1. Check the supported packages, versions and limitations in the [v0.2.3 release notes](https://github.com/hanger-source/linux-app-on-hl/releases/tag/v0.2.3). Get the matching **ARM64 deb** from the application publisher. The installer accepts only package hashes listed in this release.
-2. Download the [macOS ARM64 installer](https://github.com/hanger-source/linux-app-on-hl/releases/download/v0.2.3/linux-app-on-hl-0.2.3-macos-arm64.zip). Verify the ZIP against its entry in [SHA256SUMS](https://github.com/hanger-source/linux-app-on-hl/releases/download/v0.2.3/SHA256SUMS) and extract it. The installer fetches the matching profile and runtime automatically.
+1. Check the supported packages, versions and limitations in the [v0.2.4 release notes](https://github.com/hanger-source/linux-app-on-hl/releases/tag/v0.2.4). Get the matching **ARM64 deb** from the application publisher. The installer accepts only package hashes listed in this release.
+2. Download the [macOS ARM64 installer](https://github.com/hanger-source/linux-app-on-hl/releases/download/v0.2.4/linux-app-on-hl-0.2.4-macos-arm64.zip). Verify the ZIP against its entry in [SHA256SUMS](https://github.com/hanger-source/linux-app-on-hl/releases/download/v0.2.4/SHA256SUMS) and extract it. The installer fetches the matching profile and runtime automatically.
 3. Open Terminal as a regular user. Replace `app_arm64.deb` below with the actual filename or drag the package into Terminal to insert its path.
 
 ```sh
-cd ~/Downloads/linux-app-on-hl-0.2.3-macos-arm64
+cd ~/Downloads/linux-app-on-hl-0.2.4-macos-arm64
 ./install.zsh ~/Downloads/app_arm64.deb
 ```
 
@@ -86,7 +88,7 @@ flowchart TB
 | [Desktop integration](portal) | Opens web links through OpenURI and handles FileChooser and FileManager1 requests with per-app, per-session grants |
 | [Application profiles](https://github.com/hanger-source/linux-app-on-hl/releases) | Each supported package has a separate `*-profile.tar.gz` release asset with package metadata, naming defaults, paths and session scripts |
 
-You supply the application. The installer fetches project components from GitHub Releases and pinned packages from Node.js, Xpra and Debian. It verifies each download and assembles the runtime locally. See the [contributor guide](CONTRIBUTING.md) for builds and new profiles.
+You supply the application. The installer fetches project components from GitHub Releases and pinned packages from Node.js, Xpra, Debian and the Tsinghua University mirror for Homebrew bottles. It verifies each download and assembles the runtime locally. See the [contributor guide](CONTRIBUTING.md) for builds and new profiles.
 
 ## Files and removal
 

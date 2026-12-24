@@ -54,6 +54,20 @@ runtime="$base/Runtimes/$id"
 "${0:A:h}/verify-portal.zsh" "$runtime"
 [[ ! -e "$runtime/profile" && -d "$app/Contents/Resources/program" ]]
 [[ -f "$app/Contents/Resources/profile/session.mjs" ]]
+roles=$(/usr/bin/plutil -extract processRoles json -o - "$app/Contents/Resources/profile/profile.json")
+if [[ "$roles" == *'"GPU"'* ]]; then
+  worker="$app/Contents/Helpers/$(app_field "$app" LAOHHelperPrefix)-GPU"
+  [[ -x "$worker" ]]
+  for library in libHLSurface.dylib libMoltenVK.dylib; do
+    [[ "$app/Contents/Frameworks/$library" -ef "$runtime/Frameworks/$library" ]]
+  done
+  [[ "$app/Contents/Frameworks/libepoxy.0.dylib" -ef "$runtime/mac/Contents/Frameworks/libepoxy.0.dylib" ]]
+  # Check the Mach-O load paths as well as the runtime links.
+  dependencies=$(/usr/bin/dyld_info -load_commands "$worker")
+  [[ "$dependencies" == *'@loader_path/../Frameworks/libMoltenVK.dylib'* &&
+     "$dependencies" == *'@loader_path/../Frameworks/libepoxy.0.dylib'* &&
+     "$dependencies" != *LC_RPATH* && "$dependencies" != *'/opt/homebrew/'* ]]
+fi
 /usr/bin/codesign --verify --deep --strict "$app"
 
 # Only the separate profile is available on reinstall.

@@ -97,6 +97,23 @@ export function linkFrameworks(runtime, contents) {
   }
 }
 
+// Extract only the pinned dylib and its notice, without running a package
+// manager or modifying the install name of any vendor binary.
+function installGraphics(stage, moltenVK, work) {
+  const root = path.join(work, 'graphics');
+  fs.mkdirSync(root);
+  const dir = 'molten-vk/' + moltenVK.version;
+  run('/usr/bin/tar', ['-xf', moltenVK.file, '--no-same-owner', '-C', root,
+    dir + '/lib/libMoltenVK.dylib', dir + '/LICENSE']);
+  const file = path.join(root, dir, 'lib/libMoltenVK.dylib');
+  if (!fs.lstatSync(file).isFile()) throw new Error('无效的 MoltenVK 动态库。');
+  run('/usr/bin/codesign', ['--verify', '--strict', file]);
+  fs.renameSync(file, path.join(stage, 'Frameworks/libMoltenVK.dylib'));
+  fs.renameSync(path.join(root, dir, 'LICENSE'), path.join(stage, 'licenses/molten-vk.txt'));
+  // libepoxy is already supplied by the pinned Xpra distribution.
+  run('/usr/bin/codesign', ['--verify', '--strict', path.join(stage, 'mac/Contents/Frameworks/libepoxy.0.dylib')]);
+}
+
 // Interpret absolute Linux symlinks within the guest, including when a
 // host tool reads the unpacked tree. Never traverse symlinked directories.
 function localizeLinks(root) {
@@ -200,6 +217,7 @@ export async function prepareRuntime(manifest, runtimes, work) {
   const { archive, xpra, debian } = manifest;
   await download([archive], work, process.env.LAOH_RELEASE_DIR);
   await download(xpra.packages, work, process.env.LAOH_VENDOR_DIR);
+  await download([manifest.moltenVK], work, process.env.LAOH_VENDOR_DIR, 'MoltenVK');
   // Bound curl's argument list and keep progress readable for large sets.
   for (let offset = 0; offset < debian.length; offset += 40) {
     const batch = debian.slice(offset, offset + 40);
@@ -220,7 +238,8 @@ export async function prepareRuntime(manifest, runtimes, work) {
   fs.copyFileSync(process.execPath, path.join(stage, 'bin/node'));
   fs.copyFileSync(path.resolve(process.execPath, '../../LICENSE'), path.join(stage, 'licenses/node.txt'));
   installXpra(stage, xpra.packages, work);
-  for (const program of ['node', 'hl', 'windows.dylib'])
+  installGraphics(stage, manifest.moltenVK, work);
+  for (const program of ['node', 'hl', 'hl-gpu', 'windows.dylib'])
     run('/usr/bin/codesign', ['--verify', '--strict', path.join(stage, 'bin', program)]);
   buildDesktopCaches(stage, work);
   fs.writeFileSync(path.join(stage, marker), JSON.stringify({

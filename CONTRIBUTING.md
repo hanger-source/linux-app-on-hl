@@ -18,6 +18,8 @@
 
 使用 Apple Silicon 和 macOS 27.2 或更新版本。需要 Xcode 命令行工具、Git、含开发头文件的 Python 3.14 和 LLVM 的 `ld.lld`。若已有 Homebrew，可以运行 `brew install python@3.14 lld`。构建不需要目标应用的安装包、用户数据、预制的 Linux 镜像或正在运行的 Linux 系统。
 
+GPU 构建还需要 LLVM、pkg-config、libepoxy、MoltenVK 1.4.2、Ninja、glslang 和 Python 环境中的 Meson、Mako、PyYAML、packaging。按 [hl 的 Venus 构建说明](https://github.com/hanger-source/hyper-linux/blob/7468296dcc76bf48e451c446d7ee357b2a706e4b/tools/venus/README.md) 准备独立的 Debian 12 ARM64 开发 sysroot 和指定提交的源码。把 `ARM64_SYSROOT` 指向该目录，构建时会在其中安装协议头文件。将 `GPU_SOURCES` 指向含 `virglrenderer`、`mesa-upstream`、`venus-protocol` 和 `Vulkan-Headers` 的目录。Vulkan-Headers 使用 `6802bb4733b63ed5efd3adb308a6c885ef180ea1`。构建目录应是尚未创建的新目录。
+
 先从目标 [Release](https://github.com/hanger-source/linux-app-on-hl/releases) 下载需要的适配包，用 `SHA256SUMS` 校验后解压到独立目录。下面假设已解压到 `~/Downloads/app-profile/`，目录根部有 `profile.json`。
 
 ```sh
@@ -25,9 +27,15 @@ git clone https://github.com/hanger-source/linux-app-on-hl.git
 git clone -b linux-app-on-hl https://github.com/hanger-source/hyper-linux.git
 git clone -b linux-app-on-hl https://github.com/hanger-source/xpra.git
 cd linux-app-on-hl
+work=$(mktemp -d -t laoh-graphics)
+python3.14 -B build/graphics.py --hl ../hyper-linux --sources "$GPU_SOURCES" \
+  --sysroot "$ARM64_SYSROOT" --output "$work/gpu"
 python3.14 -B build/release.py --hl ../hyper-linux --xpra ../xpra \
+  --graphics "$work/gpu" \
   --profile "$HOME/Downloads/app-profile" --output dist/local --cache downloads
 ```
+
+`build/graphics.py` 生成 GPU 助手、Mesa 驱动、窗口显示库、Vulkan 层及 GLES 读回库。发布构建核对对应 hl 的源码，并从 Xpra 固定提交的 `packaging/linux-app-on-hl` 目录取出适配包引用的共享帧和窗口脚本。适配包内的同名文件必须与它们一致。适配包自身仍通过 Release 单独发布。MoltenVK 在用户安装时下载，libepoxy 随 Xpra 下载。
 
 构建器用 `git archive` 读取两个 Fork 的固定提交，不带入它们工作树的未提交内容。它编译 hl、Xorg dummy 驱动、窗口组件、离屏检查程序和 Mac 入口，提取 Xpra 改动过的 Python 源文件。Debian 头文件、链接库和 Mac Xpra 的签名包用于构建。安装器按清单从上游下载运行依赖，在本机解包、转换 Linux 绝对链接并用 hl 生成 GLib 配置和 MIME 类型缓存。不要把个人 `.deb`、完整 `.app`、运行目录、日志或凭据提交到 Git。
 
@@ -43,7 +51,7 @@ python3.14 -B build/release.py --hl ../hyper-linux --xpra ../xpra \
 | `sha256`、`package`、`architecture`、`version` | 本地包匹配和 Debian control 字段校验，目前要求 ARM64 和 xz 压缩 |
 | `defaultName`、`defaultExecutable`、`macVersion`、`macBuild` | 首装名称默认值和 macOS 版本字段 |
 | `programDir`、`icon`、`binaries` | deb 中的程序目录、PNG 图标路径，以及相对于程序目录的可执行文件列表 |
-| `processRoles` | 通过 hl 独立启动的辅助组件名，例如 `Xorg` 和 `Xpra`。每个名称限 1 至 11 个 ASCII 字符，以字母或数字开头，可含 `._+-`，忽略大小写后须唯一。`app` 和 `node` 由安装器提供，不列入此字段 |
+| `processRoles` | 独立启动的辅助组件名。精确名称 `GPU` 启用原生图形进程和图形库，`Xorg`、`Xpra` 等角色由 hl 启动。每个名称限 1 至 11 个 ASCII 字符，以字母或数字开头，可含 `._+-`，忽略大小写后须唯一。`app` 和 `node` 由安装器提供，不列入此字段 |
 | `files` | 适配包内的相对路径列表，包含 `session.mjs`、`macos/xpra-renderer.py` 及所需脚本和配置 |
 | `fileAccess` | 可选的文件操作列表，按需选用 `open`、`save`、`directory`、`reveal`，省略或空数组表示关闭 |
 
@@ -76,7 +84,7 @@ HTTP 和 HTTPS 的 [GIO 默认处理器](guest/io.github.laoh.Browser.desktop) �
 
 ## 本地验收
 
-从应用官方渠道获取与适配包匹配的 ARM64 deb，将下面的示例路径替换为实际路径。检查会在临时目录安装、改名、复用运行环境、测试拒绝覆盖，并在移动应用后并发检查显示。检查使用本地发布附件，供应商文件按固定地址和摘要获取。若已有全部固定版本的 Node、Xpra 和 Debian 原包，可把 `LAOH_VENDOR_DIR` 指向它们所在的目录，校验仍会执行。
+从应用官方渠道获取与适配包匹配的 ARM64 deb，将下面的示例路径替换为实际路径。检查会在临时目录安装、改名、复用运行环境、测试拒绝覆盖，并在移动应用后并发检查显示。检查使用本地发布附件，供应商文件按固定地址和摘要获取。若已有全部固定版本的 Node、Xpra、Debian 和 MoltenVK 原包，可把 `LAOH_VENDOR_DIR` 指向它们所在的目录，校验仍会执行。
 
 ```sh
 ./tests/verify-install.zsh dist/local ~/Downloads/app_arm64.deb
@@ -97,7 +105,8 @@ entry=$(/usr/bin/plutil -extract CFBundleExecutable raw -o - "$app/Contents/Info
 ## 更新和发布
 
 - 更新软件包时，从 Debian 的已签名 InRelease 核对对应 Packages、Sources 索引。更新 [packages.sha256](build/packages.sha256) 和 [sources.sha256](build/sources.sha256)，保持二进制包的 Source 字段与源包版本一致。构建器验证构建与运行输入，按每个包的 URL、字节数和 SHA-256 生成安装清单。源码索引仅供查阅。
-- 更新 Xpra 时，同时核对官方 macOS 和 Linux 发行包、Python ABI、上游基线及 Fork 的差异。构建器提取本分支修改的 Python 文件，遇到新增、删除、重命名或二进制变动时会停止，需检查新的打包方式。
+- 更新 Xpra 时，同时核对官方 macOS 和 Linux 发行包、Python ABI、上游基线及 Fork 的差异。构建器提取修改的 Python 模块和明确列出的两个适配脚本，遇到其他新增、删除、重命名或二进制变动时会停止。
+- 更新图形组件时，核对 [hl 的构建输入](https://github.com/hanger-source/hyper-linux/tree/7468296dcc76bf48e451c446d7ee357b2a706e4b/tools/venus)、Xpra 包内 libepoxy 的导出符号，以及 MoltenVK 的 Homebrew ARM64 包版本、大小和 SHA-256。用独立显示会话验证 GPU 助手不依赖构建机的 Homebrew 目录。
 - 新软件包需要独立适配和真实验证。安装器只接受构建时收录的安装包摘要，下载后校验对应适配包的摘要。仅更新适配包不会改变共享运行库的标识。
 - 发布安装器 ZIP、项目构建的 `runtime-*.tar.xz`、每个应用的 `*-profile.tar.gz` 和 `SHA256SUMS`。保留主项目的版本标签、Fork 的固定提交和第三方许可声明。原版 Node、Xpra 和 Debian 软件包由用户直接从上游下载。核对 [第三方许可](THIRD_PARTY.md) 和 [安全说明](SECURITY.md)。
 

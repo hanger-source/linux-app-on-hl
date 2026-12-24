@@ -10,6 +10,8 @@ from linux import ROOT, run
 
 VERSIONS = json.loads((ROOT / "versions.json").read_text())
 XPRA_DRIVER = "packaging/debian/xserver-xorg-video-dummy"
+XPRA_HOOKS = {"guest/xpra-shm.py", "macos/window_glass.py"}
+XPRA_ADAPTER = "packaging/linux-app-on-hl"
 
 
 def git_tree(checkout, revision, destination, *paths):
@@ -40,11 +42,13 @@ def prepare_forks(hl, xpra, work, runtime):
     paths = []
     for line in changes:
         status, path = line.split("\t")
+        if status == "A" and path in {f"{XPRA_ADAPTER}/{item}" for item in XPRA_HOOKS}:
+            continue
         if status != "M" or not path.startswith("xpra/") or not path.endswith(".py"):
             raise ValueError(f"请检查 Xpra 运行包的文件对应关系 {line}")
         paths.append(path)
     tree = work / "xpra"
-    git_tree(xpra, ref["commit"], tree, "COPYING", XPRA_DRIVER, *paths)
+    git_tree(xpra, ref["commit"], tree, "COPYING", XPRA_DRIVER, XPRA_ADAPTER, *paths)
     shutil.copyfile(tree / "COPYING", notices / "xpra-GPL-2.0.txt")
     shutil.copyfile(tree / XPRA_DRIVER / "copyright", notices / "dummy-driver.txt")
     for path in paths:
