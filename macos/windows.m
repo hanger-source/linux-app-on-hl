@@ -23,7 +23,9 @@ static void installMenus(void) {
     [app addItemWithTitle:[@"退出" stringByAppendingString:name] action:@selector(terminate:) keyEquivalent:@"q"].target = NSApp;
     NSMenu *windows = [[NSMenu alloc] initWithTitle:@"窗口"];
     [bar addItemWithTitle:@"窗口" action:nil keyEquivalent:@""].submenu = windows;
-    [windows addItemWithTitle:@"最小化" action:@selector(performMiniaturize:) keyEquivalent:@"m"];
+    // Borderless GTK windows can minimize but have no title-bar button
+    // for performMiniaturize: to press. Keep AppKit's normal window target.
+    [windows addItemWithTitle:@"最小化" action:@selector(miniaturize:) keyEquivalent:@"m"];
     [windows addItemWithTitle:@"缩放" action:@selector(performZoom:) keyEquivalent:@""];
     [windows addItem:NSMenuItem.separatorItem];
     [windows addItemWithTitle:@"前置全部窗口" action:@selector(arrangeInFront:) keyEquivalent:@""];
