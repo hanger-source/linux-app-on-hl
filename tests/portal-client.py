@@ -16,11 +16,57 @@ CHOOSER = "org.freedesktop.portal.FileChooser"
 OPEN_URI = "org.freedesktop.portal.OpenURI"
 REQUEST = "org.freedesktop.portal.Request"
 MANAGER = "org.freedesktop.FileManager1"
+NOTIFICATIONS = "org.freedesktop.Notifications"
+NOTICE_PATH = "/org/freedesktop/Notifications"
+NOTIFY = "org.freedesktop.portal.Notification"
 
 
 def call(dest, path, interface, method, signature, args):
     return BUS.call_sync(dest, path, interface, method, GLib.Variant(signature, args),
                          None, Gio.DBusCallFlags.NONE, 5000, None).unpack()
+
+
+def check_notifications():
+    signals = []
+
+    def record(bus, sender, path, interface, signal, args):
+        signals.append((signal, args.unpack()))
+
+    def expect(*expected):
+        while len(signals) < len(expected):
+            GLib.MainContext.default().iteration(True)
+        assert signals == list(expected), signals
+        signals.clear()
+
+    def notify(title, previous=0, timeout=0):
+        return call(NOTIFICATIONS, NOTICE_PATH, NOTIFICATIONS, "Notify", "(susssasa{sv}i)",
+                    ("test", previous, "", title, "测试", ["default", "", "view", "查看"],
+                     {"suppress-sound": GLib.Variant("b", True)}, timeout))[0]
+
+    BUS.signal_subscribe(NOTIFICATIONS, NOTIFICATIONS, None, NOTICE_PATH, None, 0, record)
+    BUS.signal_subscribe(PORTAL, NOTIFY, "ActionInvoked", PATH, None, 0, record)
+    first = notify("old")
+    assert notify("updated", first) == first
+    expect(("ActionInvoked", (first, "view")), ("NotificationClosed", (first, 2)))
+    second = notify("timeout", timeout=35)
+    expect(("NotificationClosed", (second, 1)))
+    third = notify("close")
+    call(NOTIFICATIONS, NOTICE_PATH, NOTIFICATIONS, "CloseNotification", "(u)", (third,))
+    expect(("NotificationClosed", (third, 3)))
+    options = {"title": GLib.Variant("s", "portal"), "default-action": GLib.Variant("s", "open"),
+               "default-action-target": GLib.Variant("(su)", ("item", 42))}
+    call(PORTAL, PATH, NOTIFY, "AddNotification", "(sa{sv})", ("notice", options))
+    expect(("ActionInvoked", ("notice", "open", [("item", 42)])))
+    app = Gio.Application(application_id="org.example.NotificationClient")
+    action = Gio.SimpleAction.new("select", GLib.VariantType.new("(su)"))
+    action.connect("activate", lambda _, arg: signals.append(("select", arg.unpack())))
+    app.add_action(action)
+    assert app.register(None) and not app.get_is_remote()
+    options["default-action"] = GLib.Variant("s", "app.select")
+    call(PORTAL, PATH, NOTIFY, "AddNotification", "(sa{sv})", ("notice", options))
+    expect(("select", ("item", 42)))
+    call(PORTAL, PATH, NOTIFY, "AddNotification", "(sa{sv})", ("notice", {"title": GLib.Variant("s", "close")}))
+    call(PORTAL, PATH, NOTIFY, "RemoveNotification", "(s)", ("notice",))
 
 
 def request(interface, method, value, label, **options):
@@ -87,6 +133,7 @@ while call("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBu
     time.sleep(.02)
 assert call(PORTAL, PATH, "org.freedesktop.DBus.Properties", "Get", "(ss)", (CHOOSER, "version")) == (3,)
 assert call(PORTAL, PATH, "org.freedesktop.DBus.Properties", "Get", "(ss)", (OPEN_URI, "version")) == (1,)
+check_notifications()
 assert not Path("/run/sockets/files").exists()
 assert not Path("/run/doc/grants").exists()
 assert request(OPEN_URI, "OpenURI", "https://example.org/中文?a=1&b=%2F#x", "browser") == (0, {})

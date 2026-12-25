@@ -84,6 +84,13 @@ def input_client(runtime):
         shutil.copyfile(ROOT / "ime" / name, dest / name)
 
 
+def notification_client(runtime):
+    lib = runtime / "bin/notifications.dylib"
+    run(*FLAGS, "-dynamiclib", "-framework", "UserNotifications", ROOT / "portal/notifications.m",
+        "-Wl,-install_name,@rpath/notifications.dylib", "-o", lib)
+    sign(lib)
+
+
 def macos(runtime, mac_package, work):
     # The Apple package is unpacked only for linking. The installer obtains
     # the same unmodified, signed package from the publisher.
@@ -92,6 +99,7 @@ def macos(runtime, mac_package, work):
     run("/usr/sbin/pkgutil", "--expand-full", mac_package, package)
     frameworks = package / "base.pkg/Payload/Applications/Xpra.app/Contents/Frameworks"
     input_client(runtime)
+    notification_client(runtime)
     window_client(runtime, frameworks)
 
 

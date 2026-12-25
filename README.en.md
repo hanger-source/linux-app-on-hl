@@ -64,6 +64,12 @@ The bridge handles focused fields and skips fields marked as password, sensitive
 
 Apps using the desktop portal can send HTTP and HTTPS links to the Mac default browser through actions such as “Open in default browser”. Embedded pages and mini programs stay in the app. The browser uses its own sign-in state and history. Runtimes through v0.2.2 lack this interface.
 
+## Receiving notifications on Mac
+
+Runtimes with the notification component send Linux desktop notifications to macOS Notification Center. Allow notifications for the installed app when macOS first prompts you. Adjust banners, sounds and previews in System Settings → Notifications. Runtimes through v0.2.9 lack this component.
+
+Notifications use the app icon selected at installation. Clicking a notification or a button returns the action to the running Linux app. The app decides what to open. Custom pop-up windows stay inside the app.
+
 ## Using Mac file panels
 
 Profiles can enable [native file dialogs](portal) and Finder integration. Availability depends on the Linux interface used by each action in the app. Custom file browsers keep their own UI.
@@ -101,7 +107,7 @@ flowchart TB
 | --- | --- |
 | [Installer](installer) | Matches the local package, verifies and installs the runtime and profile, and creates or updates the `.app` |
 | [Shared runtime](versions.json) | Pins both forks and the matching dependencies. Branch changes leave installed apps untouched |
-| [Desktop integration](portal) | Opens web links through OpenURI and handles FileChooser and FileManager1 requests with per-app, per-session grants |
+| [Desktop integration](portal) | Delivers notifications and returns actions, opens web links, and manages per-app, per-session file grants |
 | [Application profiles](https://github.com/hanger-source/linux-app-on-hl/releases) | Each supported package has a separate `*-profile.tar.gz` release asset with package metadata, naming defaults, paths and session scripts |
 
 You supply the application. The installer fetches project components from GitHub Releases and pinned packages from Node.js, Xpra, Debian and the Tsinghua University mirror for Homebrew bottles. It verifies each download and assembles the runtime locally. See the [contributor guide](CONTRIBUTING.md) for builds and new profiles.

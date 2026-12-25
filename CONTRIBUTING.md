@@ -9,7 +9,7 @@
 | Linux ELF、系统调用、文件与套接字语义 | [hyper-linux 的 linux-app-on-hl 分支](https://github.com/hanger-source/hyper-linux/tree/linux-app-on-hl) |
 | macOS 进程的命名 | 本仓库的[安装器](installer/install.mjs)负责生成启动入口，适配包负责按角色启动 |
 | 通用窗口、尺寸、焦点、浮层和剪贴板 | [xpra 的 linux-app-on-hl 分支](https://github.com/hanger-source/xpra/tree/linux-app-on-hl) |
-| 在线安装、共享运行库、Mac 入口、原生输入法、文件选择、Finder 和默认浏览器 | 本仓库的 `main` |
+| 在线安装、共享运行库、Mac 入口、原生输入法、通知、文件选择、Finder 和默认浏览器 | 本仓库的 `main` |
 | 应用适配、支持的包、启动流程和默认名称 | 对应 Release 的独立 `*-profile.tar.gz` 附件 |
 
 [versions.json](versions.json) 记录上游基线、两个 Fork 的准确提交及供应商包。每个 Fork 可独立合入上游变更和维护本地修复。主仓库只在重新验收后更新引用。版本变化要重新构建发布附件，避免替换同一 URL 下的文件。
@@ -96,7 +96,11 @@ hl 为只读共享映射固定内存页时需要在宿主以读写方式打开�
 
 验证时，在独立输入框用 Mac 拼音键入 `n` 后按 Esc，再输入 `nihao` 并用空格选词。确认预编辑能取消、只提交一次“你好”，组词期间的回车不会触发表单提交。还要检查换焦点、快捷键、英文输入和跨屏时的候选位置。Qt、GTK、XIM 和浏览器内嵌编辑器的输入法接入情况需要分别确认。
 
-### 接入默认浏览器和原生文件面板
+### 接入通知、默认浏览器和原生文件面板
+
+[通知服务](portal/notifications.py)在应用的私有总线上提供 [org.freedesktop.Notifications](https://specifications.freedesktop.org/notification-spec/latest/protocol.html) 和 [org.freedesktop.portal.Notification](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.Notification.html) 版本 1。默认启用，调用 `prepareFiles` 时可传入 `notifications: false`。让 Xpra 两端保留 `--notifications=no`，避免多个服务争用总线名称。
+
+通知支持纯文本、静默、系统提示音、替换、撤回、超时、默认操作和最多四个按钮。低优先级通知静默进入通知中心。相同发送者可以用原 ID 更新通知。Mac 接收按钮文字，操作名和目标参数留在 Linux 会话里，操作由原发送者接收。已注册的 GApplication 可通过 `app.` 操作接收 `ActivateAction`。每个会话保留最近 128 项，正常退出时撤回。离屏启动检查不会触发授权。
 
 HTTP 和 HTTPS 的 [GIO 默认处理器](guest/io.github.laoh.Browser.desktop) 通过 D-Bus 直接调用会话中的 `org.freedesktop.Application.Open`，每次接收一个链接，无需创建子进程。显式执行 [xdg-open](guest/xdg-open.c) 的应用会启动一个 ARM64 原生程序，它使用运行环境已有的 libsystemd 调用同一个方法，等 Mac 接受请求后返回成功。应用也可以直接调用 [OpenURI](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.OpenURI.html) 的 `OpenURI` 方法。仅支持版本 1 的网页打开操作，不提供应用选择器。
 
@@ -104,7 +108,7 @@ HTTP 和 HTTPS 的 [GIO 默认处理器](guest/io.github.laoh.Browser.desktop) �
 
 先确认目标应用使用 [XDG FileChooser](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.FileChooser.html) 的 `OpenFile`、`SaveFile` 或 [FileManager1](https://www.freedesktop.org/wiki/Specifications/file-manager-interface/) 的 `ShowItems`、`ShowFolders`。自绘窗口、批量保存 `SaveFiles` 和自定义选项 `choices` 不在当前支持范围内。
 
-1. 在适配脚本中从运行环境的 `share/portal/session.mjs` 导入 [prepareFiles](portal/session.mjs)，传入运行目录、独立会话目录、映射到 `/home/user` 的宿主目录、Linux 会话总线套接字路径、`profile.fileAccess` 和离屏检查标记。仅打开网页时可省略文件权限。两类功能都关闭时返回 `null`。
+1. 在适配脚本中从运行环境的 `share/portal/session.mjs` 导入 [prepareFiles](portal/session.mjs)，传入运行目录、独立会话目录、映射到 `/home/user` 的宿主目录、Linux 会话总线套接字路径、`profile.fileAccess` 和离屏检查标记。只使用通知或浏览器时可省略文件权限。所有功能都关闭时返回 `null`。
 2. Linux 显示进程应用 `displayBind` 和 `displayEnv`，将 `/opt/laoh` 加入 `PYTHONPATH`。在 Python 参数中的 Xpra 脚本路径前插入 `displayArgs`。[Linux 端](portal/guest.py)复用 Xpra 的 GLib 事件循环。会话总线应使用私有 Unix 套接字并启用 EXTERNAL 认证。
 3. Mac 渲染进程合入 `rendererEnv`，将运行目录下的 `share` 加入 `PYTHONPATH`。在主线程启动事件循环前调用 [portal.host.connect()](portal/host.py)，退出时调用返回对象的 `close()`。
 4. 收到 `LAOH file portal ready` 后启动应用。应用沿用会话总线，仅在有 `guestBind` 时增加 `--bind` 和对应参数。不要将会话根目录、授权记录或渲染进程的套接字挂给应用。GTK 的 `GtkFileChooserNative` 可在应用环境中设置 `GTK_USE_PORTAL=1`，支持该平台插件的 Qt 应用可设置 `QT_QPA_PLATFORMTHEME=xdgdesktopportal`。逐个确认目标应用的实际入口。
@@ -112,6 +116,8 @@ HTTP 和 HTTPS 的 [GIO 默认处理器](guest/io.github.laoh.Browser.desktop) �
 [文件映射](portal/documents.py)返回 `file:///run/doc/<令牌>/<文件名>`。单个请求最多选择 128 项，会话最多保留 4096 份授权。保存时临时同级文件放在会话目录，使用原子替换的应用跨卷保存时可能失败。文件操作和路径记录的范围见[安全说明](SECURITY.md)。
 
 ## 本地验收
+
+通知测试通过真实的 Linux 会话总线发送请求，在 Mac 端模拟授权后的操作和关闭回调。验证系统投递时从已安装应用的 Linux 会话发送无敏感内容的通知，保持发送进程运行并订阅操作和关闭信号。可用 `open --env LAOH_TRACE_NOTIFICATIONS=1 /Applications/Relay.app` 启动已退出的 Relay，在应用日志中查看 `Desktop notification` 开头的授权和投递状态。验证完成后正常退出并重新打开应用以关闭诊断。
 
 从应用官方渠道获取与适配包匹配的 ARM64 deb，将下面的示例路径替换为实际路径。检查会在临时目录安装、改名、复用运行环境、测试拒绝覆盖，并在移动应用后并发检查显示。检查使用本地发布附件，供应商文件按固定地址和摘要获取。若已有全部固定版本的 Node、Xpra、Debian 和 MoltenVK 原包，可把 `LAOH_VENDOR_DIR` 指向它们所在的目录，校验仍会执行。
 

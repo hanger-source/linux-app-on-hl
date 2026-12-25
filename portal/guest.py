@@ -9,6 +9,7 @@ import sys
 from gi.repository import Gio, GLib
 
 from .channel import Channel
+from . import notifications
 
 DESKTOP = "org.freedesktop.portal.Desktop"
 PATH = "/org/freedesktop/portal/desktop"
@@ -54,6 +55,7 @@ INTERFACES = Gio.DBusNodeInfo.new_for_xml("""
     <method name="ShowItems"><arg type="as" direction="in"/><arg type="s" direction="in"/></method>
     <method name="ShowFolders"><arg type="as" direction="in"/><arg type="s" direction="in"/></method>
   </interface>
+""" + notifications.XML + """
 </node>
 """)
 
@@ -73,6 +75,7 @@ class Desktop:
         self.requests = {}
         self.calls = {}
         self.channel = None
+        self.notifications = None
         self.ready = False
         self.listener = socket.socket(socket.AF_UNIX)
         self.listener.bind(endpoint)
@@ -95,7 +98,7 @@ class Desktop:
     def _export(self, name, path, *interfaces):
         # FileChooser and OpenURI share one well-known name and object path.
         for interface in interfaces:
-            version = 1 if interface == OPEN_URI else 3
+            version = 3 if interface == CHOOSER else 1
             self.registrations.append(self.bus.register_object(
                 path, INTERFACES.lookup_interface(interface), self._method,
                 lambda *_, v=version: GLib.Variant("u", v), None))
@@ -115,6 +118,10 @@ class Desktop:
             if "browser" in self.features:
                 interfaces.append(OPEN_URI)
                 self._export(BROWSER, "/" + BROWSER.replace(".", "/"), APPLICATION)
+            if "notifications" in self.features:
+                self.notifications = notifications.Notifications(self.bus, self.channel, PATH)
+                interfaces.append(notifications.PORTAL)
+                self._export(notifications.SERVICE, notifications.PATH, notifications.SERVICE)
             if interfaces:
                 self._export(DESKTOP, PATH, *interfaces)
             if "reveal" in self.features:
@@ -123,6 +130,9 @@ class Desktop:
             print("LAOH file portal ready", flush=True)
             return
 
+        if message.get("op") == "notification" and self.notifications:
+            self.notifications.response(message)
+            return
         request_id = message["id"]
         status = message["status"]
         if request_id in self.calls:
@@ -145,6 +155,18 @@ class Desktop:
             invocation.return_value(None)
             return
 
+        if interface in (notifications.SERVICE, notifications.PORTAL):
+            # Raw image hints can be large. Never unpack or forward them.
+            if parameters.get_size() > 4 * 1024 * 1024:
+                return error(invocation, "LimitsExceeded")
+            try:
+                result = self.notifications.handle(sender, method, parameters)
+            except PermissionError:
+                return error(invocation, "AccessDenied")
+            except (ValueError, TypeError, GLib.Error):
+                return error(invocation, "InvalidArgs")
+            invocation.return_value(result)
+            return
         if parameters.get_size() > 65536:
             return error(invocation, "LimitsExceeded")
         request_id = os.urandom(12).hex()
@@ -215,6 +237,8 @@ class Desktop:
 
     def _owner_changed(self, bus, name, path, interface, signal, parameters):
         peer, old, new = parameters.unpack()
+        if self.notifications:
+            self.notifications.owner_changed(peer, old, new)
         if not new:
             for key, request in list(self.requests.items()):
                 if peer == request[0]:
@@ -222,6 +246,9 @@ class Desktop:
 
     def _lost(self):
         self.ready = False
+        if self.notifications:
+            self.notifications.close()
+            self.notifications = None
         if not self.bus.is_closed():
             for key in list(self.requests):
                 self._finish(key, 2)

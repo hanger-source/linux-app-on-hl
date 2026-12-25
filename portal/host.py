@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""AppKit file panels, Finder and default browser for one local application."""
+"""Mac desktop services for one local application."""
 import os
 from pathlib import Path
 import re
@@ -12,6 +12,7 @@ from Foundation import NSURL
 
 from .channel import Channel
 from .documents import Documents
+from .notification_center import NotificationCenter
 
 
 def content_types(filters):
@@ -123,14 +124,21 @@ class FilePortal:
         self.documents = documents
         self.features = frozenset(features)
         self.current = None
+        self.notifications = None
         self.check = check
         sock = socket.socket(socket.AF_UNIX)
         try:
             sock.connect(str(endpoint))
-            self.channel = Channel(sock, self.receive, self.cancel)
+            self.channel = Channel(sock, self.receive, self.disconnected)
         except Exception:
             sock.close()
             raise
+
+    def disconnected(self):
+        if self.notifications:
+            self.notifications.close()
+            self.notifications = None
+        self.cancel()
 
     def cancel(self):
         if self.current:
@@ -149,6 +157,16 @@ class FilePortal:
             self.channel.send({"op": "ready"})
             return
         key = request["id"]
+        if op in ("notify", "withdraw") and "notifications" in self.features:
+            if self.check:
+                if op == "notify":
+                    self.channel.send({"op": "notification", "id": key, "revision": request["revision"],
+                                       "event": "failed"})
+                return
+            if self.notifications is None:
+                self.notifications = NotificationCenter(self.channel)
+            self.notifications.receive(request)
+            return
         if self.check:
             self.channel.send({"id": key, "status": 2})
             return
@@ -207,7 +225,7 @@ class FilePortal:
 def connect():
     features = os.environ.pop("LAOH_PORTAL_FEATURES").split(",")
     documents = None
-    if set(features) - {"browser"}:
+    if set(features) - {"browser", "notifications"}:
         documents = Documents(os.environ.pop("LAOH_DOCUMENTS"), os.environ.pop("LAOH_GUEST_HOME"))
     return FilePortal(os.environ.pop("LAOH_PORTAL_SOCKET"), documents, features,
                       check=os.environ.pop("LAOH_PORTAL_CHECK") == "1")

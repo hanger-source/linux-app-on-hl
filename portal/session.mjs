@@ -3,16 +3,19 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 // The service runs inside the existing display server and Mac renderer.
-// Opening a web link needs only the session bus, never a document grant.
-export function prepareFiles({ runtime, session, home, bus, features = [], openBrowser = true, check }) {
-  if (!features.length && !openBrowser) return null;
+// Web links and notifications use the bus without a document grant.
+export function prepareFiles({ runtime, session, home, bus, features = [], openBrowser = true,
+                               notifications = true, check }) {
+  const operations = [...features];
+  if (openBrowser) operations.push('browser');
+  if (notifications) operations.push('notifications');
+  if (!operations.length) return null;
   const library = path.join(runtime, 'share');
   const documents = path.join(session, 'documents');
   if (features.length) {
     for (const directory of [documents, path.join(documents, 'view'), path.join(documents, 'grants')])
       fs.mkdirSync(directory, { mode: 0o700 });
   }
-  const operations = openBrowser ? [...features, 'browser'] : features;
   const options = { LAOH_PORTAL_FEATURES: operations.join(',') };
   return {
     displayArgs: ['-m', 'portal.guest'],

@@ -175,7 +175,8 @@ def build(args, work, output, cache):
     graphics.stage(args.graphics, work / "hyper-linux", runtime)
     portal = runtime / "share" / "portal"
     portal.mkdir(parents=True)
-    for name in ("session.mjs", "host.py", "guest.py", "channel.py", "documents.py"):
+    for name in ("session.mjs", "host.py", "guest.py", "channel.py", "documents.py",
+                 "notifications.py", "notification_center.py"):
         source = ROOT / "portal" / name
         if source.suffix == ".py":
             compile(source.read_bytes(), name, "exec")

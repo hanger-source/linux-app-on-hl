@@ -20,6 +20,7 @@
 - 当前发布的会话允许联网，并读取宿主的 DNS 配置、证书包和时区。安装器不修改系统代理或防火墙。
 - 适配包通过 `fileAccess` 启用文件操作。打开文件仅授予读取权限，保存会允许应用写入或替换目标。选择文件夹并同意读写后，应用可以修改和删除其中的内容。只需要一个文件时，请直接选文件。应用可以将有权读取的内容复制到自己的数据目录或通过网络发送。
 - 文件请求使用每个会话独立的 D-Bus 和本地 Unix 套接字。Finder 只接受应用私有主目录和本次选择范围内的本地文件 URI。映射记录含宿主路径，存放在临时会话目录内，应用退出后随会话目录移入废纸篓。请勿公开该目录。
+- 允许通知后，Linux 应用提交的标题、正文和按钮文字会交给 macOS，可能显示在锁屏上。可在系统通知设置中限制预览。通知通道不读取应用指定的图标和声音文件，诊断日志不记录通知内容。适配脚本可传入 `notifications: false` 关闭通知。
 - 接入桌面接口的应用默认可通过会话总线请求 Mac 默认浏览器打开 HTTP 和 HTTPS 链接，无需再次确认。应用也可以主动发起请求。Mac 端拒绝本地文件、自定义协议和含用户名或密码的地址。链接中的查询参数和片段会交给浏览器，可能进入浏览历史。桌面接口不会把网址写入诊断日志。适配脚本可用 `openBrowser: false` 关闭此功能。
 - Xorg 关闭 TCP 监听，每个会话使用独立的 X11 认证文件。Xpra 通过私有 Unix 套接字通信。Xpra 自身的文件传输、远端命令和 URL 打开保持关闭，允许文字和图片在应用与 macOS 之间双向复制。运行过程中请留意剪贴板上的敏感信息。
 - 当前 hl 环境无法加载 Xpra 解析线程的 seccomp 过滤器。部分适配还会以 `--no-sandbox` 启动辅助程序，详见[对应版本的说明](https://github.com/hanger-source/linux-app-on-hl/releases)。不能依靠目录隔离来安全运行不可信的程序、附件或网页。
@@ -39,5 +40,7 @@ GPU-enabled profiles send graphics commands over a per-session local socket and 
 Opening a file grants read access for the session. Saving can overwrite the destination. A folder grant allows changes and deletion throughout that folder. Apps may copy or transmit data they can read. Finder requests are limited to the app's private home and current selections. Session records containing host paths move to the Trash on exit.
 
 Apps using the desktop portal can ask the Mac default browser to open HTTP and HTTPS links without a separate prompt. Query strings and fragments go to the browser and may appear in its history. Profiles can disable browser requests with `openBrowser: false`.
+
+Once authorized, notification titles, bodies and button labels go to macOS. Limit lock screen previews in System Settings. The bridge ignores guest icon and sound file paths and keeps notification content out of diagnostics. Profiles can disable notifications with `notifications: false`.
 
 Project binaries are signed ad hoc and have not been notarized by Apple. Keep system protections enabled. Report security issues privately and remove credentials, personal data and application content from diagnostics.

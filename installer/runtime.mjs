@@ -212,7 +212,7 @@ export async function prepareRuntime(manifest, runtimes, work) {
         saved.archive !== manifest.archive.sha256)
       throw new Error('已有运行目录和此安装器版本冲突，已保留原目录。');
     console.log('复用共享运行环境', manifest.id);
-    for (const program of ['hl', 'windows.dylib'])
+    for (const program of ['hl', 'windows.dylib', 'notifications.dylib'])
       run('/usr/bin/codesign', ['--verify', '--strict', path.join(dest, 'bin', program)]);
     return dest;
   }
@@ -241,7 +241,7 @@ export async function prepareRuntime(manifest, runtimes, work) {
   fs.copyFileSync(path.resolve(process.execPath, '../../LICENSE'), path.join(stage, 'licenses/node.txt'));
   installXpra(stage, xpra.packages, work);
   installGraphics(stage, manifest.moltenVK, work);
-  for (const program of ['node', 'hl', 'hl-gpu', 'windows.dylib'])
+  for (const program of ['node', 'hl', 'hl-gpu', 'windows.dylib', 'notifications.dylib'])
     run('/usr/bin/codesign', ['--verify', '--strict', path.join(stage, 'bin', program)]);
   buildDesktopCaches(stage, work);
   fs.writeFileSync(path.join(stage, marker), JSON.stringify({

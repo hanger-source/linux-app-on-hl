@@ -19,7 +19,7 @@ runtime, work = map(Path, sys.argv[1:])
 session = work / "s"
 root = runtime / "root"
 bus = "unix:path=/run/ime/bus"
-features = ["open", "save", "directory", "reveal", "browser"]
+features = ["open", "save", "directory", "reveal", "browser", "notifications"]
 NSApplication.sharedApplication().setActivationPolicy_(NSApplicationActivationPolicyProhibited)
 
 
@@ -126,6 +126,36 @@ def record_browser(url):
     return url.host() != "refused.test"
 
 
+class Notifications:
+    """Supply the system's asynchronous events without requesting permission."""
+    def __init__(self, channel):
+        self.channel = channel
+        self.first = None
+
+    def receive(self, request):
+        if request["op"] == "withdraw":
+            withdrawals.append(request["id"])
+            return
+        reply = {"op": "notification", "id": request["id"], "revision": request["revision"]}
+        if request["title"] == "old":
+            self.first = reply
+            return
+        if request["title"] == "updated":
+            assert self.first["id"] == reply["id"]
+            assert request["labels"] == ["查看"] and not request["sound"]
+            self.channel.send(dict(self.first, event="dismissed"))
+            self.channel.send(dict(reply, event="action", index=0))
+        elif request["title"] == "portal":
+            self.channel.send(dict(reply, event="action", index=-1))
+        else:
+            self.channel.send(dict(reply, event="accepted"))
+
+    def close(self):
+        pass
+
+
+withdrawals = []
+host.NotificationCenter = Notifications
 host.open_browser = record_browser
 host.make_panel = Selection
 host.reveal = lambda paths, folders: events.append((paths, folders))
@@ -158,6 +188,7 @@ with ExitStack() as cleanup:
         else:
             time.sleep(.004)
     assert client.returncode == 0, client.returncode
+    assert len(set(withdrawals)) == 3, withdrawals
     assert links == ["https://example.org/%E4%B8%AD%E6%96%87?a=1&b=%2F#x",
                      "http://example.org:8080/a?b=1&c=2#part", "https://refused.test/private-query",
                      "https://example.org/from-gio?x=%20&y=1#part"], links
@@ -165,4 +196,4 @@ with ExitStack() as cleanup:
                       ([example.resolve()], False), ([folder.resolve()], True)], events
     assert first.read_text() == "一" and other.read_text() == "private"
     assert output.read_text() == "two" and (folder / "added").read_text() == "created"
-print("GTK, document access, Finder, OpenURI, xdg-open and GIO browser routing passed offscreen.")
+print("GTK, documents, Finder, OpenURI, browser and notification routing passed offscreen.")
