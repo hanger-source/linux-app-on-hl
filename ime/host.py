@@ -22,7 +22,7 @@ def connect(scale):
     gtk.gtk_get_current_event.restype = c.c_void_p
     gdk.gdk_event_free.argtypes = (c.c_void_p,)
     gdk.gdk_event_free.restype = None
-    native.laoh_input_key.argtypes = (c.c_void_p, c.c_void_p)
+    native.laoh_input_key.argtypes = (c.c_void_p, c.c_void_p, c.c_int32, c.c_int32)
     native.laoh_input_key.restype = c.c_bool
     client = native.laoh_input_open(os.fsencode(os.environ["LAOH_INPUT_SOCKET"]), scale)
     if not client:
@@ -37,8 +37,13 @@ def connect(scale):
             if current:
                 try:
                     ns_event = gdk.gdk_quartz_event_get_nsevent(current)
-                    if ns_event and native.laoh_input_key(client, ns_event):
-                        return True
+                    if ns_event:
+                        # Match Xpra's map/configure packet, including a nonzero
+                        # Quartz origin after a monitor has been removed.
+                        display = window.get_subsystem("display")
+                        origin = display.get_server_position(display.cp(*window._pos))
+                        if native.laoh_input_key(client, ns_event, *origin):
+                            return True
                 finally:
                     gdk.gdk_event_free(current)
             return original(window, widget, event)

@@ -9,7 +9,7 @@
     "repo": "https://github.com/hanger-source/xpra",
     "version": "7.0.3",
     "base": "7e2005eac357f3770e876002a03cd7f575f07b05",
-    "commit": "a6c86161138e74228b539dc228d3629a5aaef067",
+    "commit": "c97293111ec1967ec56690992450eb05c9ec4d04",
     "packages": [
       {
         "url": "https://xpra.org/dists/MacOS/arm64/Xpra-arm64-7.0.3-r0.pkg",

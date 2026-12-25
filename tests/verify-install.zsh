@@ -87,10 +87,12 @@ exe="$current/Contents/MacOS/$process_name"
 [[ "$(app_field "$current" CFBundleDisplayName)" == "$label" && "$(app_field "$current" CFBundleName)" == "$label" ]]
 mac="$runtime/mac/Contents"
 lib="$mac/Resources/lib"
-PYTHONHOME="$mac/Resources" PYTHONNOUSERSITE=1 PYTHONDONTWRITEBYTECODE=1 \
-  PYTHONPATH="$runtime/share:$lib:$lib/python/lib-dynload:$lib/python/site-packages.zip:$lib/python" \
-  XPRA_BUNDLE_CONTENTS="$mac" XPRA_RESOURCES_DIR="$mac/Resources" XPRA_APP_DIR="$mac" \
-  "$mac/Frameworks/bin/Python" "${0:A:h}/verify-window-titles.py" "$current"
+for check in verify-window-titles verify-display-layout; do
+  PYTHONHOME="$mac/Resources" PYTHONNOUSERSITE=1 PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONPATH="$runtime/share:$lib:$lib/python/lib-dynload:$lib/python/site-packages.zip:$lib/python" \
+    XPRA_BUNDLE_CONTENTS="$mac" XPRA_RESOURCES_DIR="$mac/Resources" XPRA_APP_DIR="$mac" \
+    "$mac/Frameworks/bin/Python" "${0:A:h}/$check.py" "$current"
+done
 [[ "$(app_field "$current" CFBundleExecutable)" == "$process_name" && "$(app_field "$current" CFBundleIdentifier)" == "$bundle" ]]
 [[ "$(app_field "$current" LAOHProfile)" == "$profile" && "$(<"$data/marker")" == preserve ]]
 cmp "$work/custom.icns" "$current/Contents/Resources/AppIcon.icns"

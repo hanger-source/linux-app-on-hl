@@ -24,9 +24,19 @@ static NSString *plain(id value) {
     return [value isKindOfClass:NSAttributedString.class] ? [value string] : value;
 }
 
+// X11 may still describe the previous desktop while AppKit is reconnecting
+// screens. Resolve both caret formats relative to the receiving window.
+static NSRect caretRect(LAOHFocus focus, NSPoint rootOrigin, NSRect content, CGFloat scale) {
+    NSPoint origin = (focus.flags & LAOH_RELATIVE) ? NSZeroPoint : rootOrigin;
+    CGFloat height = MAX(1, focus.height / scale);
+    return NSMakeRect(NSMinX(content) + (focus.x - origin.x) / scale,
+                      NSMaxY(content) - (focus.y - origin.y) / scale - height,
+                      MAX(1, focus.width / scale), height);
+}
+
 @interface LAOHInput : NSObject <NSTextInputClient>
 - (instancetype)initWithSocket:(int)fd scale:(CGFloat)scale;
-- (BOOL)handle:(NSEvent *)event;
+- (BOOL)handle:(NSEvent *)event rootOrigin:(NSPoint)origin;
 - (void)stop;
 @end
 
@@ -39,6 +49,7 @@ static NSString *plain(id value) {
     size_t _count;
     NSTextInputContext *_context;
     __weak NSWindow *_window;
+    NSPoint _rootOrigin;
     NSString *_source, *_marked;
     NSRange _selection;
     NSMutableIndexSet *_consumed;
@@ -59,6 +70,8 @@ static NSString *plain(id value) {
     dispatch_resume(_reader);
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(resign:)
         name:NSApplicationDidResignActiveNotification object:NSApp];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(windowMoved:)
+        name:NSWindowDidMoveNotification object:nil];
     return self;
 }
 
@@ -152,7 +165,11 @@ static NSString *plain(id value) {
     [_consumed removeAllIndexes];
 }
 
-- (BOOL)handle:(NSEvent *)event {
+- (void)windowMoved:(NSNotification *)notification {
+    if (_active && notification.object == _window) [_context invalidateCharacterCoordinates];
+}
+
+- (BOOL)handle:(NSEvent *)event rootOrigin:(NSPoint)origin {
     if (event.type == NSEventTypeKeyUp) {
         if (![_consumed containsIndex:event.keyCode]) return NO;
         [_consumed removeIndex:event.keyCode];
@@ -169,6 +186,10 @@ static NSString *plain(id value) {
     NSString *source = inputSource();
     if (_active && (_window != window || ![_source isEqualToString:source])) [self deactivate];
     if (!source) return NO;
+    if (!NSEqualPoints(_rootOrigin, origin)) {
+        _rootOrigin = origin;
+        if (_active) [_context invalidateCharacterCoordinates];
+    }
     if (!_active) {
         _window = window;
         _source = source;
@@ -225,21 +246,17 @@ static NSString *plain(id value) {
 - (NSRect)firstRectForCharacterRange:(NSRange)range actualRange:(NSRangePointer)actual {
     if (actual) *actual = _selection;
     NSWindow *window = _window;
-    NSRect frame = [window convertRectToScreen:window.contentView.frame];
-    if (!(_focus.flags & LAOH_RELATIVE)) {
-        frame = NSScreen.screens.firstObject.frame;
-        for (NSScreen *screen in NSScreen.screens) frame = NSUnionRect(frame, screen.frame);
-    }
-    CGFloat height = MAX(1, _focus.height / _scale);
-    return NSMakeRect(NSMinX(frame) + _focus.x / _scale, NSMaxY(frame) - _focus.y / _scale - height,
-                      MAX(1, _focus.width / _scale), height);
+    if (!window) return NSZeroRect;
+    NSView *content = window.contentView;
+    NSRect frame = [window convertRectToScreen:[content convertRect:content.bounds toView:nil]];
+    return caretRect(_focus, _rootOrigin, frame, _scale);
 }
 @end
 
-bool laoh_input_key(void *opaque, void *native) {
+bool laoh_input_key(void *opaque, void *native, int32_t rootX, int32_t rootY) {
     NSEvent *event = (__bridge NSEvent *)native;
     if (event.type != NSEventTypeKeyDown && event.type != NSEventTypeKeyUp) return 0;
-    return [(__bridge LAOHInput *)opaque handle:event];
+    return [(__bridge LAOHInput *)opaque handle:event rootOrigin:NSMakePoint(rootX, rootY)];
 }
 
 void *laoh_input_open(const char *path, double scale) {
