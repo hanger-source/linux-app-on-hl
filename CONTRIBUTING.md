@@ -102,6 +102,8 @@ hl 为只读共享映射固定内存页时需要在宿主以读写方式打开�
 
 通知支持纯文本、静默、系统提示音、替换、撤回、超时、默认操作和最多四个按钮。低优先级通知静默进入通知中心。相同发送者可以用原 ID 更新通知。Mac 接收按钮文字，操作名和目标参数留在 Linux 会话里，操作由原发送者接收。已注册的 GApplication 可通过 `app.` 操作接收 `ActivateAction`。每个会话保留最近 128 项，正常退出时撤回。离屏启动检查不会触发授权。
 
+有些应用用 X11 的 `_NET_WM_STATE_DEMANDS_ATTENTION` 请求用户查看窗口。确认实际信号后，适配包可在 Mac 端调用 `portal.host.connect(window_attention="你有新消息，点击查看。")`。仅在窗口从普通状态进入提醒状态时通知一次，点击可唤起请求窗口。提醒解除或窗口销毁时撤回。窗口请求本身没有标题、正文和会话 ID，提示文字由适配包提供。若应用已通过 D-Bus 发送同一事件，保留默认的 `connect()`，避免重复提醒。
+
 HTTP 和 HTTPS 的 [GIO 默认处理器](guest/io.github.laoh.Browser.desktop) 通过 D-Bus 直接调用会话中的 `org.freedesktop.Application.Open`，每次接收一个链接，无需创建子进程。显式执行 [xdg-open](guest/xdg-open.c) 的应用会启动一个 ARM64 原生程序，它使用运行环境已有的 libsystemd 调用同一个方法，等 Mac 接受请求后返回成功。应用也可以直接调用 [OpenURI](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.OpenURI.html) 的 `OpenURI` 方法。仅支持版本 1 的网页打开操作，不提供应用选择器。
 
 使用下方会话接入方式时默认开启浏览器功能，可在调用 `prepareFiles` 时传入 `openBrowser: false` 关闭。应用应保留 `/usr/bin`、`/etc/xdg`、`/usr/share` 的命令与桌面配置查找路径。

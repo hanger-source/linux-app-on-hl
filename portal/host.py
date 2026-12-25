@@ -222,10 +222,14 @@ class FilePortal:
         self.channel.send({"id": key, "status": 2})
 
 
-def connect():
+def connect(*, window_attention=""):
     features = os.environ.pop("LAOH_PORTAL_FEATURES").split(",")
     documents = None
     if set(features) - {"browser", "notifications"}:
         documents = Documents(os.environ.pop("LAOH_DOCUMENTS"), os.environ.pop("LAOH_GUEST_HOME"))
-    return FilePortal(os.environ.pop("LAOH_PORTAL_SOCKET"), documents, features,
-                      check=os.environ.pop("LAOH_PORTAL_CHECK") == "1")
+    portal = FilePortal(os.environ.pop("LAOH_PORTAL_SOCKET"), documents, features,
+                        check=os.environ.pop("LAOH_PORTAL_CHECK") == "1")
+    if window_attention and "notifications" in features and not portal.check:
+        portal.notifications = NotificationCenter(portal.channel)
+        portal.notifications.watch_windows(window_attention)
+    return portal

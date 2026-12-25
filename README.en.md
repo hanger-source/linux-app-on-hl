@@ -70,6 +70,8 @@ Runtimes with the notification component send Linux desktop notifications to mac
 
 Notifications use the app icon selected at installation. Clicking a notification or a button returns the action to the running Linux app. The app decides what to open. Custom pop-up windows stay inside the app.
 
+Some apps request attention for a window without sending message text. Profiles can supply a fixed alert for these requests. Clicking it brings the window forward. Each continuous request produces one alert.
+
 ## Using Mac file panels
 
 Profiles can enable [native file dialogs](portal) and Finder integration. Availability depends on the Linux interface used by each action in the app. Custom file browsers keep their own UI.
