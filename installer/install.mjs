@@ -4,9 +4,11 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { parseArgs } from 'node:util';
-import { download, exists, extractDeb, linkFrameworks, prepareRuntime, prune, read, run, trash, verify } from './runtime.mjs';
+import { download, exists, extractDeb, linkFrameworks, prepareRuntime, prune, read, run, trash } from './runtime.mjs';
+import { clone, installedRuntime } from './upgrade.mjs';
 
 const [work, input, ...options] = process.argv.slice(2);
+const upgrade = input === '--upgrade' ? options.shift() : null;
 const source = import.meta.dirname;
 const profileDir = path.join(work, 'profile');
 const manifest = read(path.join(source, 'release.json'));
@@ -33,15 +35,37 @@ function checkIdle(app) {
     throw new Error('请先退出待更新的应用。无法确认原程序空闲，已保留原安装。');
 }
 
-async function selectProfile() {
-  const digest = process.env.LAOH_PACKAGE_SHA256;
-  const artifact = manifest.profiles[digest];
-  if (!artifact) throw new Error('此版本未收录该安装包。');
+function current(id) {
+  if (!/^[a-z][a-z0-9-]{0,62}$/.test(id)) throw new Error('无效的应用标识。');
+  const receipt = path.join(installations, id + '.json');
+  const saved = exists(receipt) ? read(receipt) : null;
+  const previous = installedApp(saved);
+  const bundle = 'io.github.hanger-source.linux-app-on-hl.' + id;
+  if (!previous) return { receipt, saved, bundle };
+  const plist = path.join(previous, 'Contents/Info.plist');
+  if (!fs.lstatSync(previous).isDirectory() || field(plist, 'CFBundleIdentifier') !== bundle ||
+      field(plist, 'LAOHRuntime') !== saved.runtime || field(plist, 'LAOHProfile') !== id)
+    throw new Error('原路径指向其他程序，已停止更新。');
+  const resources = path.join(previous, 'Contents/Resources');
+  const profile = read(path.join(resources, 'profile/profile.json'));
+  if (profile.id !== id || (saved.package && saved.package !== profile.sha256))
+    throw new Error('已安装的适配包与安装记录不匹配。');
+  const prior = installedRuntime(runtimes, saved.runtime)?.receipt;
+  return { receipt, saved, bundle, previous, resources, profile, prior,
+    payload: saved.payload ?? prior?.profiles?.[profile.sha256],
+    launcher: saved.launcher ?? prior?.launcher };
+}
+
+async function selectProfile(installed, digest, artifact) {
+  if (installed.profile?.sha256 === digest && artifact.payload && installed.payload === artifact.payload) {
+    console.log('复用已安装的适配包', installed.profile.id);
+    return installed.profile;
+  }
   await download([artifact], work, process.env.LAOH_RELEASE_DIR);
   fs.mkdirSync(profileDir);
   run('/usr/bin/tar', ['-xf', artifact.file, '--no-same-owner', '-C', profileDir]);
   const profile = read(path.join(profileDir, 'profile.json'));
-  if (profile.sha256 !== digest || !/^[a-z][a-z0-9-]{0,62}$/.test(profile.id) ||
+  if (profile.sha256 !== digest || profile.id !== artifact.id ||
       profile.architecture !== 'arm64')
     throw new Error('适配包和本地安装包不匹配。');
   return profile;
@@ -58,44 +82,36 @@ function installedApp(saved) {
   const stat = file => fs.lstatSync(file, { throwIfNoEntry: false, bigint: true });
   const expected = stat(path.join(runtimes, saved.runtime, 'runtime.json'));
   const found = stat(system)?.isDirectory() ? stat(path.join(system, 'Contents/Resources/runtime.json')) : null;
-  if (expected?.isFile() && found?.isFile() && expected.dev === found.dev && expected.ino === found.ino) {
+  const same = item => expected?.isFile() && item?.isFile() && expected.dev === item.dev && expected.ino === item.ino;
+  if (same(found)) {
     if (exists(local)) throw new Error('两个应用程序目录都有同名应用，无法确定更新目标。');
     return system;
   }
-  return exists(local) ? local : null;
+  if (!exists(local)) return null;
+  if (!same(stat(path.join(local, 'Contents/Resources/runtime.json'))))
+    throw new Error('本机同名应用与安装记录不匹配，已停止更新。');
+  return local;
 }
 
-function plan(profile) {
+function plan(profile, installed) {
   const { values } = parseArgs({ args: options, options: {
     name: { type: 'string' }, 'process-name': { type: 'string' }, icon: { type: 'string' },
   } });
-  const bundle = 'io.github.hanger-source.linux-app-on-hl.' + profile.id;
-  const receipt = path.join(installations, profile.id + '.json');
-  const saved = exists(receipt) ? read(receipt) : null;
+  const { saved, previous, receipt, bundle } = installed;
   const name = nameOf(values.name ?? saved?.name ?? profile.defaultName, '应用名');
   const executable = nameOf(values['process-name'] ?? saved?.executable ?? profile.defaultExecutable, '进程名');
-  const previous = installedApp(saved);
   const destination = path.join(previous ? path.dirname(previous) : applications, name + '.app');
-  if (previous) {
-    const plist = path.join(previous, 'Contents/Info.plist');
-    if (!fs.lstatSync(previous).isDirectory() || field(plist, 'CFBundleIdentifier') !== bundle ||
-        field(plist, 'LAOHRuntime') !== saved.runtime)
-      throw new Error('原路径指向其他程序，已停止更新。');
-    checkIdle(previous);
-    fs.accessSync(path.dirname(previous), fs.constants.W_OK);
-  }
   if (exists(destination) && (!previous || fs.realpathSync(destination) !== fs.realpathSync(previous)))
     throw new Error('已有同名应用，未覆盖。请用 --name 指定其他名称。');
   const icon = values.icon === undefined ? null : path.resolve(values.icon);
   if (icon && (!fs.statSync(icon).isFile() || !/\.(icns|png)$/i.test(icon)))
     throw new Error('图标必须是 .icns 或正方形 .png 文件。');
-  return { name, executable, previous, destination, bundle, receipt, icon, profile };
+  return { name, executable, previous, destination, bundle, receipt, icon, profile,
+    reuseProfile: installed.profile === profile };
 }
 
-async function unpackDeb(profile) {
+function unpackDeb(profile) {
   const local = path.join(work, 'application.deb');
-  fs.copyFileSync(input, local, fs.constants.COPYFILE_FICLONE);
-  await verify(local, profile.sha256);
   run('/usr/bin/tar', ['-xf', local, '-C', work, 'control.tar.xz']);
   const control = text('/usr/bin/tar', ['-xOf', path.join(work, 'control.tar.xz'), './control']);
   for (const [header, expected] of [['Package', profile.package], ['Version', profile.version],
@@ -107,7 +123,20 @@ async function unpackDeb(profile) {
   const dir = path.join(work, 'payload');
   fs.mkdirSync(dir);
   extractDeb(local, dir, work, ['./' + profile.programDir, './' + profile.icon]);
-  const program = path.join(dir, profile.programDir);
+  return path.join(dir, profile.programDir);
+}
+
+function prepareProgram(profile, installed) {
+  let program;
+  if (installed.profile?.sha256 === profile.sha256 && profile.programDir === installed.profile.programDir) {
+    console.log('复用本机程序', profile.package, profile.version);
+    program = path.join(work, 'program');
+    clone(path.join(installed.resources, 'program'), program);
+  } else {
+    if (upgrade) throw new Error('程序目录已更改，请提供 ARM64 .deb。');
+    program = unpackDeb(profile);
+  }
+  if (!fs.lstatSync(program).isDirectory()) throw new Error('应用程序目录无效。');
   for (const bin of profile.binaries) {
     const file = path.join(program, bin);
     if (!fs.statSync(file).isFile()) throw new Error('适配包内的程序入口无效。');
@@ -209,15 +238,20 @@ function assemble(app, plan, program, runtime) {
   }
   // Profile-specific native code belongs inside the signed app. Never
   // replace shared frameworks or load Mac code from a guest data mount.
+  if (plan.reuseProfile) clone(path.join(plan.previous, 'Contents/Resources/profile'), profileDir);
   for (const lib of plan.profile.hostLibraries ?? []) {
     if (typeof lib !== 'string' || !/^lib[A-Za-z0-9_+-]+\.dylib$/.test(lib))
       throw new Error('适配包中的 Mac 组件名称无效。');
-    const file = path.join(profileDir, 'macos', lib);
+    const file = plan.reuseProfile ? path.join(plan.previous, 'Contents/Frameworks', lib) :
+      path.join(profileDir, 'macos', lib);
     const dest = path.join(contents, 'Frameworks', lib);
     if (!fs.lstatSync(file).isFile() || fs.lstatSync(dest, { throwIfNoEntry: false }))
       throw new Error('适配包中的 Mac 组件无效或同名组件已经存在。');
-    run('/usr/bin/codesign', ['--verify', '--strict', file]);
-    fs.renameSync(file, dest);
+    if (plan.reuseProfile) fs.copyFileSync(file, dest, fs.constants.COPYFILE_FICLONE);
+    else {
+      run('/usr/bin/codesign', ['--verify', '--strict', file]);
+      fs.renameSync(file, dest);
+    }
   }
   fs.renameSync(profileDir, path.join(resources, 'profile'));
   fs.renameSync(program, path.join(resources, 'program'));
@@ -231,10 +265,13 @@ function assemble(app, plan, program, runtime) {
   });
 }
 
-function commit(stage, { previous, destination, name, executable, receipt }) {
+function commit(stage, { previous, destination, name, executable, receipt, profile }) {
   fs.mkdirSync(installations, { recursive: true });
   const pending = path.join(work, 'installed.json');
-  fs.writeFileSync(pending, JSON.stringify({ name, executable, runtime: manifest.id }) + '\n');
+  fs.writeFileSync(pending, JSON.stringify({
+    name, executable, runtime: manifest.id, package: profile.sha256,
+    payload: manifest.profiles[profile.sha256].payload, launcher: manifest.launcher,
+  }) + '\n');
   if (previous) checkIdle(previous);
   const old = path.join(work, 'Previous.app');
   if (previous) fs.renameSync(previous, old);
@@ -264,10 +301,31 @@ async function main() {
     }
     return prune(runtimes, pinned);
   }
-  const profile = await selectProfile();
-  const selection = plan(profile);
-  const program = await unpackDeb(profile);
-  const runtime = await prepareRuntime(manifest, runtimes, work);
+  const supplied = process.env.LAOH_PACKAGE_SHA256;
+  const id = upgrade ?? manifest.profiles[supplied]?.id;
+  if (!id) throw new Error('此版本未收录该安装包。');
+  const installed = current(id);
+  if (upgrade && !installed.previous) throw new Error('找不到已安装的应用 ' + id);
+  const digest = upgrade ? installed.profile.sha256 : supplied;
+  const artifact = manifest.profiles[digest];
+  if (!artifact || artifact.id !== id)
+    throw new Error('此版本不支持已安装的程序，请提供对应版本的 ARM64 .deb。');
+  const profile = await selectProfile(installed, digest, artifact);
+  const selection = plan(profile, installed);
+  const { previous, name, executable, icon } = selection;
+  const { saved } = installed;
+  if (previous && selection.reuseProfile && manifest.id === saved.runtime &&
+      installed.prior?.archive === manifest.archive.sha256 &&
+      installed.launcher === manifest.launcher && !icon && name === saved.name && executable === saved.executable) {
+    console.log('已是当前版本', name, manifest.id);
+    return;
+  }
+  if (previous) {
+    checkIdle(previous);
+    fs.accessSync(path.dirname(previous), fs.constants.W_OK);
+  }
+  const program = prepareProgram(profile, installed);
+  const runtime = await prepareRuntime(manifest, runtimes, work, saved?.runtime);
   // Launching AppKit from Darwin's private temporary directory triggers
   // sandbox extension diagnostics. Stage beside the destination instead.
   const directory = path.dirname(selection.destination);

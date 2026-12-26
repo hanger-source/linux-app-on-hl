@@ -25,6 +25,18 @@ The first install downloads about 345 MiB. The installer verifies the files, ass
 
 Project binaries are signed ad hoc and have not been notarized by Apple. Apps can use the network and exchange clipboard contents with macOS. Use trusted software and read the [security notes](SECURITY.md) before installing.
 
+## Upgrading
+
+Quit the app and run the following command in a newer installer that lists `--upgrade` in its help. Use the profile ID. For example, WeChat still uses `wechat` if you renamed the app to Relay.
+
+```sh
+./install.zsh --upgrade wechat
+```
+
+You can upgrade without the original `.deb` if the release supports the installed application package. To change the application version, pass the new `.deb` as for a first install. Both paths preserve the name, process name, icon and user data.
+
+The installer can reuse unchanged application files, profiles and dependencies from official installations starting with v0.2.10. It verifies new downloads, skips an up-to-date installation and stages changes separately before replacing the app.
+
 ## Customize an app
 
 ```sh

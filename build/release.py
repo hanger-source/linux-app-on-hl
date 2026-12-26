@@ -2,6 +2,7 @@
 """Build release candidates locally. This program never publishes to GitHub."""
 
 import argparse
+import gzip
 import hashlib
 import json
 import os
@@ -111,7 +112,9 @@ def package_profiles(directories, output, xpra):
             if not all(re.fullmatch("[A-Za-z0-9_][A-Za-z0-9_.+-]*", p) for p in name.split("/")):
                 raise ValueError(f"Invalid relative path {name!r}")
         target = output / f"{digest}-profile.tar.gz"
-        with tarfile.open(target, "x:gz") as archive:
+        # The profile digest is also its upgrade identity. A build timestamp
+        # must not turn an unchanged profile into a new download.
+        with gzip.GzipFile(target, "xb", mtime=0) as stream, tarfile.open(fileobj=stream, mode="w") as archive:
             for lib in libraries:
                 source = directory / "macos" / lib
                 if source.resolve() != directory.resolve() / "macos" / lib:
@@ -131,11 +134,23 @@ def package_profiles(directories, output, xpra):
                 if item.endswith(".py"):
                     compile(source.read_bytes(), item, "exec")
                 add_file(archive, source, item)
-        index[digest] = describe(target)
+        with gzip.open(target, "rb") as stream:
+            payload = hashlib.file_digest(stream, "sha256").hexdigest()
+        index[digest] = {**describe(target), "id": profile["id"], "payload": payload}
     return index
 
 
-def make_installer(work, output, archive, profiles, debian):
+def package_files(package):
+    """Index names only. An upgrade can assemble a clean tree even after removals."""
+    with subprocess.Popen(["/usr/bin/tar", "-xOf", package, "data.tar.xz"],
+                          stdout=subprocess.PIPE) as payload:
+        names = subprocess.check_output(["/usr/bin/tar", "-tf", "-"], stdin=payload.stdout, text=True)
+        if payload.wait():
+            raise RuntimeError(f"无法读取 {package.name} 的文件目录")
+    return [name.removeprefix("./") for name in names.splitlines() if name not in (".", "./")]
+
+
+def make_installer(work, output, archive, profiles, debian, files):
     manifest = {
         "version": VERSION, "archive": describe(archive),
         "node": native.VERSIONS["node"], "xpra": native.VERSIONS["xpra"], "debian": debian,
@@ -148,8 +163,10 @@ def make_installer(work, output, archive, profiles, debian):
     stage = work / name
     stage.mkdir()
     native.launcher(stage / "launcher")
+    manifest["launcher"] = packages.sha256(stage / "launcher")
     (stage / "release.json").write_text(json.dumps(manifest, indent=2) + "\n")
-    for item in ("install.zsh", "install.mjs", "runtime.mjs"):
+    (stage / "package-files.json").write_text(json.dumps(files, ensure_ascii=False, separators=(",", ":")))
+    for item in ("install.zsh", "install.mjs", "runtime.mjs", "upgrade.mjs", "0.2.10.json"):
         shutil.copyfile(ROOT / "installer" / item, stage / item)
     for item in ("LICENSE", "README.md", "README.en.md", "THIRD_PARTY.md", "SECURITY.md"):
         shutil.copyfile(ROOT / item, stage / item)
@@ -161,14 +178,21 @@ def make_installer(work, output, archive, profiles, debian):
     print("安装器固定运行版本", manifest["id"], flush=True)
 
 
-def debian_inputs(selected):
+def debian_inputs(selected, cache):
     locked = packages.manifest()
     inputs = []
+    files = {}
     for package in selected:
         if package.suffix == ".deb" and package.name.split("_")[0] not in linux.HEADERS:
             digest, url = locked[package.name]
             inputs.append({"url": url, "sha256": digest, "size": package.stat().st_size})
-    return inputs
+            # The installer has a small explicit selection for these packages.
+            if package.name.split("_")[0] not in {"base-files", "pulseaudio", "libasound2-plugins", "locales-all"}:
+                files[digest] = package_files(package)
+    for item in native.VERSIONS["xpra"]["packages"][1:]:
+        file = packages.download(cache, Path(item["url"]).name, item["sha256"], item["url"])
+        files[item["sha256"]] = package_files(file)
+    return inputs, files
 
 
 def build(args, work, output, cache):
@@ -192,7 +216,7 @@ def build(args, work, output, cache):
     archive = output / f"runtime-{VERSION}-macos-arm64.tar.xz"
     print("正在打包本项目构建的运行组件", flush=True)
     pack_runtime(runtime, archive)
-    make_installer(work, output, archive, profiles, debian_inputs(selected))
+    make_installer(work, output, archive, profiles, *debian_inputs(selected, cache))
     with (output / "SHA256SUMS").open("x") as sums:
         for file in sorted(output.iterdir()):
             if file.name != "SHA256SUMS":

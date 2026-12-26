@@ -51,6 +51,7 @@ data="$base/Apps/$profile"
 id=$(app_field "$app" LAOHRuntime)
 runtime="$base/Runtimes/$id"
 [[ "$runtime/runtime.json" -ef "$app/Contents/Resources/runtime.json" ]]
+"$runtime/bin/node" "${0:A:h}/verify-upgrade.mjs" "${installer:h}" "$runtime" "$work"
 "$runtime/bin/node" "${0:A:h}/verify-fonts.mjs" "$runtime"
 "${0:A:h}/verify-portal.zsh" "$runtime"
 [[ ! -e "$runtime/profile" && -d "$app/Contents/Resources/program" ]]
@@ -71,10 +72,13 @@ if [[ "$roles" == *'"GPU"'* ]]; then
 fi
 /usr/bin/codesign --verify --deep --strict "$app"
 
-# Only the separate profile is available on reinstall.
+# Same-version upgrade and customization need no package or download.
 mkdir -p "$data" "$work/no-downloads" "$apps/Taken.app"
 print 'preserve' > "$data/marker"
-export LAOH_RELEASE_DIR="$work/profiles" LAOH_VENDOR_DIR="$work/no-downloads"
+export LAOH_RELEASE_DIR="$work/no-downloads" LAOH_VENDOR_DIR="$work/no-downloads"
+before=$(/usr/bin/stat -f '%i' "$app")
+run_installer --upgrade "$profile"
+[[ "$before" == "$(/usr/bin/stat -f '%i' "$app")" ]]
 if run_installer "$deb" --name Taken; then exit 1; fi
 [[ -d "$apps/Taken.app" && -d "$app" ]]
 label="示例 & Tools"

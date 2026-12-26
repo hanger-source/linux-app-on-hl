@@ -4,6 +4,8 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { pipeline } from 'node:stream/promises';
+import { clone, copyMembers, copyRuntime, installedPath, members, restore,
+  runtimeSources, saveOriginal, xpraPackages } from './upgrade.mjs';
 
 export const run = (file, args) => execFileSync(file, args, { stdio: 'inherit' });
 export const read = file => JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -110,8 +112,6 @@ function installGraphics(stage, moltenVK, work) {
   run('/usr/bin/codesign', ['--verify', '--strict', file]);
   fs.renameSync(file, path.join(stage, 'Frameworks/libMoltenVK.dylib'));
   fs.renameSync(path.join(root, dir, 'LICENSE'), path.join(stage, 'licenses/molten-vk.txt'));
-  // libepoxy is already supplied by the pinned Xpra distribution.
-  run('/usr/bin/codesign', ['--verify', '--strict', path.join(stage, 'mac/Contents/Frameworks/libepoxy.0.dylib')]);
 }
 
 // Interpret absolute Linux symlinks within the guest, including when a
@@ -132,42 +132,81 @@ function localizeLinks(root) {
   }
 }
 
-function extractLinux(packages, root, work) {
-  fs.mkdirSync(root);
-  for (const item of packages) {
-    const name = path.basename(item.file).split('_')[0];
-    if (name === 'base-files') {
-      extractDeb(item.file, root, work, ['./usr/share/common-licenses']);
-    } else if (name === 'pulseaudio') {
-      // Start only the private audio server. No desktop autostart, system
-      // service, network protocol or unrelated device discovery modules.
-      const modules = './usr/lib/pulse-16.1+dfsg1/modules/';
-      extractDeb(item.file, root, work, [
-        './usr/bin/pulseaudio', './usr/share/alsa/pulse-alsa.conf',
-        './usr/lib/aarch64-linux-gnu/pulseaudio/libpulsecore-16.1.so',
-        ...['module-pipe-sink', 'module-pipe-source', 'module-native-protocol-unix',
-          'libprotocol-native'].map(file => modules + file + '.so'), './usr/share/doc/pulseaudio/',
-      ]);
-    } else if (name === 'libasound2-plugins') {
-      extractDeb(item.file, root, work, [
-        './usr/lib/aarch64-linux-gnu/alsa-lib/libasound_module_pcm_pulse.so',
-        './usr/lib/aarch64-linux-gnu/alsa-lib/libasound_module_ctl_pulse.so',
-        './usr/share/doc/libasound2-plugins/',
-      ]);
-    } else if (name === 'locales-all') {
-      const locales = path.join(work, 'locales');
-      fs.mkdirSync(locales);
-      extractDeb(item.file, locales, work);
-      localizeLinks(locales);
-      // LC_* files can link into locales we don't install.
-      for (const name of ['usr/lib/locale/zh_CN.utf8', 'usr/lib/locale/en_US.utf8', 'usr/share/doc/locales-all'])
-        fs.cpSync(path.join(locales, name), path.join(root, name), { recursive: true, dereference: true });
-    } else {
-      extractDeb(item.file, root, work);
-    }
+// Keep extraction and local selection in sync for partially installed packages.
+const pulseModules = './usr/lib/pulse-16.1+dfsg1/modules/';
+const selected = {
+  'base-files': ['./usr/share/common-licenses'],
+  pulseaudio: [
+    './usr/bin/pulseaudio', './usr/share/alsa/pulse-alsa.conf',
+    './usr/lib/aarch64-linux-gnu/pulseaudio/libpulsecore-16.1.so',
+    ...['module-pipe-sink', 'module-pipe-source', 'module-native-protocol-unix',
+      'libprotocol-native'].map(file => pulseModules + file + '.so'), './usr/share/doc/pulseaudio'],
+  'libasound2-plugins': [
+    './usr/lib/aarch64-linux-gnu/alsa-lib/libasound_module_pcm_pulse.so',
+    './usr/lib/aarch64-linux-gnu/alsa-lib/libasound_module_ctl_pulse.so',
+    './usr/share/doc/libasound2-plugins'],
+  'locales-all': ['usr/lib/locale/zh_CN.utf8', 'usr/lib/locale/en_US.utf8', 'usr/share/doc/locales-all'],
+};
+
+function extractPackage(item, dest, work, linux) {
+  const name = path.basename(item.url).split('_')[0];
+  if (linux && name === 'locales-all') {
+    const locales = path.join(work, 'locales');
+    fs.mkdirSync(locales);
+    extractDeb(item.file, locales, work);
+    localizeLinks(locales);
+    for (const entry of selected[name])
+      fs.cpSync(path.join(locales, entry), path.join(dest, entry), { recursive: true, dereference: true });
+  } else {
+    extractDeb(item.file, dest, work, linux ? selected[name] : []);
   }
-  localizeLinks(root);
-  if (fs.readlinkSync(path.join(root, 'bin/sh')) !== 'dash') throw new Error('Debian /bin/sh 不匹配。');
+}
+
+export async function installPackages({ stage, work, sources, files, patched }, side, packages) {
+  const root = side === 'root';
+  const dest = path.join(stage, side);
+  const available = new Map();
+  let complete;
+  for (const source of sources) {
+    const hashes = root ? source.receipt.debian :
+      xpraPackages(source, 'linux', files, packages).map(item => item.sha256);
+    const count = root ? source.receipt.debian.length : source.versions.xpra.packages.length - 1;
+    if (count === packages.length && packages.every((p, i) => p.sha256 === hashes[i])) {
+      complete = source;
+      break;
+    }
+    for (const hash of hashes) if (!available.has(hash)) available.set(hash, source);
+  }
+  const group = root ? 'Debian' : 'Xpra Linux';
+  if (complete) {
+    console.log('复用', group, packages.length, '个包');
+    clone(path.join(complete.dir, side), dest);
+    restore(complete, stage, root ? 'root/' : 'overlay/linux/', patched);
+    return true;
+  }
+
+  // Use only target members of unchanged packages. Uninstalled packages and
+  // obsolete paths never enter the new tree, even on a version downgrade.
+  const missing = packages.filter(p => !available.has(p.sha256));
+  console.log(group, '复用', packages.length - missing.length, '个包，新增或更换', missing.length, '个包');
+  for (let offset = 0; offset < missing.length; offset += 40) {
+    const batch = missing.slice(offset, offset + 40);
+    await download(batch, work, process.env.LAOH_VENDOR_DIR,
+      group + ' ' + (offset + 1) + '–' + (offset + batch.length) + '/' + missing.length);
+  }
+  fs.mkdirSync(dest);
+  for (const item of packages) {
+    const source = available.get(item.sha256);
+    if (!source) {
+      extractPackage(item, dest, work, root);
+      continue;
+    }
+    const name = path.basename(item.url).split('_')[0];
+    const entries = (root && selected[name]) || members(item);
+    copyMembers(source, side, dest, entries, patched);
+  }
+  if (root) localizeLinks(dest);
+  return false;
 }
 
 function buildDesktopCaches(stage, work) {
@@ -192,33 +231,39 @@ function buildDesktopCaches(stage, work) {
   }
 }
 
-function installXpra(stage, packages, work) {
-  const [mac, ...linux] = packages;
+async function installMac({ stage, work, sources, files, patched }, mac) {
+  const source = sources.find(s => xpraPackages(s, 'mac', files)[0]?.sha256 === mac.sha256);
+  if (source) {
+    console.log('复用 Xpra macOS');
+    clone(path.join(source.dir, 'mac'), path.join(stage, 'mac'));
+    restore(source, stage, 'overlay/mac/', patched);
+    return;
+  }
+  await download([mac], work, process.env.LAOH_VENDOR_DIR);
   execFileSync('/usr/sbin/pkgutil', ['--check-signature', mac.file]);
   const extracted = path.join(work, 'xpra-package');
   run('/usr/sbin/pkgutil', ['--expand-full', mac.file, extracted]);
   fs.mkdirSync(path.join(stage, 'mac'));
   fs.renameSync(path.join(extracted, 'base.pkg/Payload/Applications/Xpra.app/Contents'),
     path.join(stage, 'mac/Contents'));
-  fs.mkdirSync(path.join(stage, 'linux'));
-  for (const item of linux) extractDeb(item.file, path.join(stage, 'linux'), work);
-  for (const [side, directory] of [
-    ['mac', 'mac/Contents/Resources/lib/python3.14'], ['linux', 'linux/usr/lib/python3/dist-packages'],
-  ]) {
-    const overlay = path.join(stage, 'overlay', side);
-    for (const name of fs.readdirSync(overlay, { recursive: true })) {
-      const source = path.join(overlay, name);
-      if (fs.lstatSync(source).isDirectory()) continue;
-      const target = path.join(stage, directory, name);
-      if (!name.endsWith('.py') || !fs.lstatSync(target).isFile())
-        throw new Error('Xpra 包和适配文件不匹配 ' + name);
-      fs.renameSync(source, target);
-    }
-  }
-  fs.renameSync(path.join(stage, 'overlay'), path.join(work, 'overlay'));
+  run('/usr/bin/codesign', ['--verify', '--strict', path.join(stage, 'mac/Contents/Frameworks/libepoxy.0.dylib')]);
 }
 
-export async function prepareRuntime(manifest, runtimes, work) {
+function applyRuntime({ stage, files, patched }, payload) {
+  for (const file of files) {
+    const name = installedPath(file);
+    const target = path.join(stage, name);
+    if (file.startsWith('overlay/') && (!name.endsWith('.py') || !fs.lstatSync(target).isFile()))
+      throw new Error('Xpra 包和适配文件不匹配 ' + name);
+    // An older install can supply a patched module, but not the upstream
+    // version underneath it. Never save that patch as an original.
+    if (!patched.has(name)) saveOriginal(stage, file);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.renameSync(path.join(payload, file), target);
+  }
+}
+
+export async function prepareRuntime(manifest, runtimes, work, preferred) {
   const dest = path.join(runtimes, manifest.id);
   const marker = 'runtime.json';
   fs.mkdirSync(runtimes, { recursive: true });
@@ -228,40 +273,67 @@ export async function prepareRuntime(manifest, runtimes, work) {
         saved.archive !== manifest.archive.sha256)
       throw new Error('已有运行目录和此安装器版本冲突，已保留原目录。');
     console.log('复用共享运行环境', manifest.id);
-    for (const program of ['hl', 'windows.dylib', 'notifications.dylib', 'media.dylib'])
-      run('/usr/bin/codesign', ['--verify', '--strict', path.join(dest, 'bin', program)]);
     return dest;
   }
-  const { archive, xpra, debian } = manifest;
-  await download([archive], work, process.env.LAOH_RELEASE_DIR);
-  await download(xpra.packages, work, process.env.LAOH_VENDOR_DIR);
-  await download([manifest.moltenVK], work, process.env.LAOH_VENDOR_DIR, 'MoltenVK');
-  // Bound curl's argument list and keep progress readable for large sets.
-  for (let offset = 0; offset < debian.length; offset += 40) {
-    const batch = debian.slice(offset, offset + 40);
-    const group = 'Debian ' + (offset + 1) + '–' + (offset + batch.length) + '/' + debian.length;
-    await download(batch, work, process.env.LAOH_VENDOR_DIR, group);
-  }
+
+  const { archive, xpra, debian, moltenVK } = manifest;
+  const sources = runtimeSources(runtimes, preferred);
+  const project = sources.find(s => s.receipt.archive === archive.sha256);
+  const graphics = sources.find(s => s.versions.moltenVK.sha256 === moltenVK.sha256);
+  const payload = path.join(work, 'project');
   const stage = path.join(work, 'runtime');
   fs.mkdirSync(stage);
-  console.log('正在组装共享运行环境', manifest.id);
+  fs.mkdirSync(payload);
+  const [mac, ...linux] = xpra.packages;
+  const install = { stage, work, sources, patched: new Set() };
+  let directories, reusedRoot;
   // The workspace is private. Preserve guest read and execute permissions.
   const previous = process.umask(0o022);
   try {
-    extractLinux(debian, path.join(stage, 'root'), work);
-    run('/usr/bin/tar', ['-xf', archive.file, '--no-same-owner', '-C', stage]);
+    if (project) {
+      console.log('复用项目运行组件');
+      copyRuntime(project, payload);
+      install.files = project.receipt.files;
+      directories = project.receipt.directories;
+    } else {
+      await download([archive], work, process.env.LAOH_RELEASE_DIR);
+      run('/usr/bin/tar', ['-xf', archive.file, '--no-same-owner', '-C', payload]);
+      const entries = fs.readdirSync(payload, { recursive: true });
+      install.files = entries.filter(f => fs.lstatSync(path.join(payload, f)).isFile());
+      directories = entries.filter(f => f.startsWith('root/') && fs.lstatSync(path.join(payload, f)).isDirectory());
+    }
+    reusedRoot = await installPackages(install, 'root', debian);
+    for (const dir of directories) fs.mkdirSync(path.join(stage, installedPath(dir)), { recursive: true });
+    if (fs.readlinkSync(path.join(stage, 'root/bin/sh')) !== 'dash') throw new Error('Debian /bin/sh 不匹配。');
   } finally {
     process.umask(previous);
   }
-  fs.copyFileSync(process.execPath, path.join(stage, 'bin/node'));
-  fs.copyFileSync(path.resolve(process.execPath, '../../LICENSE'), path.join(stage, 'licenses/node.txt'));
-  installXpra(stage, xpra.packages, work);
-  installGraphics(stage, manifest.moltenVK, work);
-  for (const program of ['node', 'hl', 'hl-gpu', 'windows.dylib', 'notifications.dylib', 'media.dylib'])
-    run('/usr/bin/codesign', ['--verify', '--strict', path.join(stage, 'bin', program)]);
-  buildDesktopCaches(stage, work);
+
+  await installMac(install, mac);
+  await installPackages(install, 'linux', linux);
+  applyRuntime(install, payload);
+  const node = path.join(stage, 'bin/node');
+  const license = process.env.LAOH_NODE_RUNTIME ? path.join(process.env.LAOH_NODE_RUNTIME, 'licenses/node.txt')
+    : path.resolve(process.execPath, '../../LICENSE');
+  fs.copyFileSync(process.execPath, node, fs.constants.COPYFILE_FICLONE);
+  fs.copyFileSync(license, path.join(stage, 'licenses/node.txt'));
+  if (graphics) {
+    console.log('复用 MoltenVK');
+    for (const name of ['Frameworks/libMoltenVK.dylib', 'licenses/molten-vk.txt'])
+      fs.copyFileSync(path.join(graphics.dir, name), path.join(stage, name), fs.constants.COPYFILE_FICLONE);
+  } else {
+    await download([moltenVK], work, process.env.LAOH_VENDOR_DIR, 'MoltenVK');
+    installGraphics(stage, moltenVK, work);
+  }
+  if (!project) {
+    for (const program of ['hl', 'hl-gpu', 'windows.dylib', 'notifications.dylib', 'media.dylib'])
+      run('/usr/bin/codesign', ['--verify', '--strict', path.join(stage, 'bin', program)]);
+  }
+  if (!reusedRoot) buildDesktopCaches(stage, work);
+  const nodeFile = execFileSync('/usr/bin/stat', ['-f', '%d:%i:%z:%Fm:%Fc:%u:%OLp', node], { encoding: 'utf8' }).trim();
   fs.writeFileSync(path.join(stage, marker), JSON.stringify({
-    id: manifest.id, archive: archive.sha256,
+    id: manifest.id, archive: archive.sha256, nodeFile, debian: debian.map(item => item.sha256),
+    files: install.files, directories,
   }) + '\n', { flag: 'wx' });
   fs.renameSync(stage, dest);
   return dest;

@@ -6,7 +6,7 @@
 
 - 安装器在本机用软件包的 SHA-256 匹配适配包，核对 Debian 包名、架构和版本，再提取指定的程序和图标。它不会上传应用安装包或执行 Debian 安装脚本。
 - 适配包包含以当前用户身份运行的脚本。可在安装前下载对应的 `*-profile.tar.gz`，审阅 `profile.json`、会话脚本和路径挂载规则。校验摘要能发现文件变化，不能代替对发布者的信任。
-- 安装器按固定摘要校验依赖，并检查 Node 与 Xpra 的供应商签名。项目自身的原生代码使用本地签名，未获 Developer ID 签名或 Apple 公证。请勿为安装本项目而关闭系统安全保护。
+- 安装器按固定摘要校验新下载的依赖，并检查新下载的 Node 与 Xpra 安装包的供应商签名。升级时根据安装记录复用未变的本地文件，不再逐包计算摘要。请勿手工覆盖安装目录里的程序或依赖。项目自身的原生代码使用本地签名，未获 Developer ID 签名或 Apple 公证。请勿为安装本项目而关闭系统安全保护。
 - 多个应用可以引用同一版本的运行环境。能修改该环境的程序也可能改变使用它的应用行为。请保留运行环境在个人目录下的访问权限，避免向其他用户开放写入。
 
 ## 运行时
@@ -47,5 +47,7 @@ Opening a file grants read access for the session. Saving can overwrite the dest
 Apps using the desktop portal can ask the Mac default browser to open HTTP and HTTPS links without a separate prompt. Query strings and fragments go to the browser and may appear in its history. Profiles can disable browser requests with `openBrowser: false`.
 
 Once authorized, notification titles, bodies and button labels go to macOS. Limit lock screen previews in System Settings. The bridge ignores guest icon and sound file paths and keeps notification content out of diagnostics. Profiles can disable notifications with `notifications: false`.
+
+The installer verifies new downloads. Upgrades trust the local files identified by installation receipts without hashing every dependency again. Keep the installed bundles and private runtime directories protected from modification.
 
 Project binaries are signed ad hoc and have not been notarized by Apple. Keep system protections enabled. Report security issues privately and remove credentials, personal data and application content from diagnostics.
