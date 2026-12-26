@@ -18,7 +18,7 @@
 
 使用 Apple Silicon 和 macOS 27.2 或更新版本。需要 Xcode 命令行工具、Git、含开发头文件的 Python 3.14 和 LLVM 的 `ld.lld`。若已有 Homebrew，可以运行 `brew install python@3.14 lld`。构建不需要目标应用的安装包、用户数据、预制的 Linux 镜像或正在运行的 Linux 系统。
 
-GPU 构建还需要 LLVM、pkg-config、libepoxy、MoltenVK 1.4.2、Ninja、glslang 和 Python 环境中的 Meson、Mako、PyYAML、packaging。按 [hl 的 Venus 构建说明](https://github.com/hanger-source/hyper-linux/blob/9af7c235b8e348826586c8b935edf085b243bc06/tools/venus/README.md) 准备独立的 Debian 12 ARM64 开发 sysroot 和指定提交的源码。把 `ARM64_SYSROOT` 指向该目录，构建时会在其中安装协议头文件。将 `GPU_SOURCES` 指向含 `virglrenderer`、`mesa-upstream`、`venus-protocol` 和 `Vulkan-Headers` 的目录。Vulkan-Headers 使用 `6802bb4733b63ed5efd3adb308a6c885ef180ea1`。构建目录应是尚未创建的新目录。
+GPU 构建还需要 LLVM、pkg-config、libepoxy、MoltenVK 1.4.2、Ninja、glslang 和 Python 环境中的 Meson、Mako、PyYAML、packaging。按 [hl 的 Venus 构建说明](https://github.com/hanger-source/hyper-linux/blob/2f1c0a7880cee148b742a116244e2ee91cf0e472/tools/venus/README.md) 准备独立的 Debian 12 ARM64 开发 sysroot 和指定提交的源码。把 `ARM64_SYSROOT` 指向该目录，构建时会在其中安装协议头文件。将 `GPU_SOURCES` 指向含 `virglrenderer`、`mesa-upstream`、`venus-protocol` 和 `Vulkan-Headers` 的目录。Vulkan-Headers 使用 `6802bb4733b63ed5efd3adb308a6c885ef180ea1`。构建目录应是尚未创建的新目录。
 
 先从目标 [Release](https://github.com/hanger-source/linux-app-on-hl/releases) 下载需要的适配包，用 `SHA256SUMS` 校验后解压到独立目录。下面假设已解压到 `~/Downloads/app-profile/`，目录根部有 `profile.json`。
 
@@ -156,7 +156,7 @@ entry=$(/usr/bin/plutil -extract CFBundleExecutable raw -o - "$app/Contents/Info
 
 - 更新软件包时，从 Debian 的已签名 InRelease 核对对应 Packages、Sources 索引。更新 [packages.sha256](build/packages.sha256) 和 [sources.sha256](build/sources.sha256)，保持二进制包的 Source 字段与源包版本一致。构建器验证构建与运行输入，按每个包的 URL、字节数和 SHA-256 生成安装清单。源码索引仅供查阅。
 - 更新 Xpra 时，同时核对官方 macOS 和 Linux 发行包、Python ABI、上游基线及 Fork 的差异。构建器提取修改的 Python 模块和明确列出的两个适配脚本，遇到其他新增、删除、重命名或二进制变动时会停止。
-- 更新图形组件时，核对 [hl 的构建输入](https://github.com/hanger-source/hyper-linux/tree/9af7c235b8e348826586c8b935edf085b243bc06/tools/venus)、Xpra 包内 libepoxy 的导出符号，以及 MoltenVK 的 Homebrew ARM64 包版本、大小和 SHA-256。用独立显示会话验证 GPU 助手不依赖构建机的 Homebrew 目录。
+- 更新图形组件时，核对 [hl 的构建输入](https://github.com/hanger-source/hyper-linux/tree/2f1c0a7880cee148b742a116244e2ee91cf0e472/tools/venus)、Xpra 包内 libepoxy 的导出符号，以及 MoltenVK 的 Homebrew ARM64 包版本、大小和 SHA-256。用独立显示会话验证 GPU 助手不依赖构建机的 Homebrew 目录。
 - 新软件包需要独立适配和真实验证。安装器只接受构建时收录的安装包摘要，下载后校验对应适配包的摘要。仅更新适配包不会改变共享运行库的标识。
 - 发布安装器 ZIP、项目构建的 `runtime-*.tar.xz`、每个应用的 `*-profile.tar.gz` 和 `SHA256SUMS`。保留主项目的版本标签、Fork 的固定提交和第三方许可声明。原版 Node、Xpra 和 Debian 软件包由用户直接从上游下载。核对 [第三方许可](THIRD_PARTY.md) 和 [安全说明](SECURITY.md)。
 

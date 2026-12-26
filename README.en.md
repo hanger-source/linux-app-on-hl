@@ -12,12 +12,12 @@ Graphics-enabled profiles can use Mesa Venus and MoltenVK to submit Vulkan comma
 
 You need Apple Silicon, macOS 27.2 or later, a network connection and about 5 GiB of free space. Installation requires no Homebrew, XQuartz, build tools or administrator privileges.
 
-1. Get the **ARM64 deb** from the application publisher. Check the [v0.2.9 release notes](https://github.com/hanger-source/linux-app-on-hl/releases/tag/v0.2.9) for supported package hashes and limitations. The installer matches the original deb's SHA-256 to a profile filename.
-2. Download the [macOS ARM64 installer](https://github.com/hanger-source/linux-app-on-hl/releases/download/v0.2.9/linux-app-on-hl-0.2.9-macos-arm64.zip). Verify the ZIP against its entry in [SHA256SUMS](https://github.com/hanger-source/linux-app-on-hl/releases/download/v0.2.9/SHA256SUMS) and extract it. The installer fetches the matching profile and runtime automatically.
+1. Get the **ARM64 deb** from the application publisher. Check the [v0.2.10 release notes](https://github.com/hanger-source/linux-app-on-hl/releases/tag/v0.2.10) for supported package hashes and limitations. The installer matches the original deb's SHA-256 to a profile filename.
+2. Download the [macOS ARM64 installer](https://github.com/hanger-source/linux-app-on-hl/releases/download/v0.2.10/linux-app-on-hl-0.2.10-macos-arm64.zip). Verify the ZIP against its entry in [SHA256SUMS](https://github.com/hanger-source/linux-app-on-hl/releases/download/v0.2.10/SHA256SUMS) and extract it. The installer fetches the matching profile and runtime automatically.
 3. Open Terminal as a regular user. Replace `app_arm64.deb` below with the actual filename or drag the package into Terminal to insert its path.
 
 ```sh
-cd ~/Downloads/linux-app-on-hl-0.2.9-macos-arm64
+cd ~/Downloads/linux-app-on-hl-0.2.10-macos-arm64
 ./install.zsh ~/Downloads/app_arm64.deb
 ```
 

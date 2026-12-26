@@ -7,6 +7,10 @@ c0234042e17f11306c23c038b08e5e070edb7be44bef6697fb8734dcff1c66b1  https://deb.de
 1ab01b74e33425ca99c2e36c0844fd6888273193bd898240fe8f93accbcbf347  https://deb.debian.org/debian/pool/main/a/alsa-lib/alsa-lib_1.2.8.orig.tar.bz2
 079a4da0b0276def3b7f816995858be41a46ba5a77097940e7d69469ff8e3cc2  https://deb.debian.org/debian/pool/main/a/alsa-lib/alsa-lib_1.2.8.orig.tar.bz2.asc
 58761e6731656727c8463e9019df879c8dccaabc07bd47a1abc8846aecae0b2a  https://deb.debian.org/debian/pool/main/a/alsa-lib/alsa-lib_1.2.8-1.debian.tar.xz
+7ea8926a38abbefe1057ef9ab523be0f50abffda25a8960df00ea58a8eda887b  https://deb.debian.org/debian/pool/main/a/alsa-plugins/alsa-plugins_1.2.7.1-1.dsc
+8c337814954bb7c167456733a6046142a2931f12eccba3ec2a4ae618a3432511  https://deb.debian.org/debian/pool/main/a/alsa-plugins/alsa-plugins_1.2.7.1.orig.tar.bz2
+941be66e0acfa30bc5b122bf5254bbc684c0dc6f543e6137de311752cf7a204b  https://deb.debian.org/debian/pool/main/a/alsa-plugins/alsa-plugins_1.2.7.1.orig.tar.bz2.asc
+f9180b1b9856d17c8de1d00669757efedef4691facdacfc54921bf0b2e9eec13  https://deb.debian.org/debian/pool/main/a/alsa-plugins/alsa-plugins_1.2.7.1-1.debian.tar.xz
 8d11a3b529c65d55f11cf85244e2826d2e249e8dc7f4c484cb13370313a3b235  https://security.debian.org/debian-security/pool/updates/main/a/aom/aom_3.6.0-1+deb12u3.dsc
 2ba213822cb1528b5558d6727125654e14d1b2d7505bd1fc8afa36c2e9e9f94a  https://security.debian.org/debian-security/pool/updates/main/a/aom/aom_3.6.0.orig.tar.gz
 79ae3cf9a422308fce165b018866307e4b5592dfe7d34774e4f7ab8899f52011  https://security.debian.org/debian-security/pool/updates/main/a/aom/aom_3.6.0-1+deb12u3.debian.tar.xz
@@ -282,6 +286,9 @@ af37e70eb422e6f983c1f135a3abb342c3b787716520b71bd774e4906003807f  https://deb.de
 74686b038b925f4b238d0a37e36671e5b924fe1678083037494923140403fa8e  https://deb.debian.org/debian/pool/main/libs/libsndfile/libsndfile_1.2.0-1+deb12u1.dsc
 62dc4e2bcd45f6f0e89cbc3522cc90eb174dca0eef0a0d19ead289833b390cd7  https://deb.debian.org/debian/pool/main/libs/libsndfile/libsndfile_1.2.0.orig.tar.gz
 77b8c1c5fc6d110f08535ccb76f65c284a441e544a0698e3dee65c5bda882eee  https://deb.debian.org/debian/pool/main/libs/libsndfile/libsndfile_1.2.0-1+deb12u1.debian.tar.xz
+ce1af0b2dda238ffb7ad2ccea606d132d4153a2bf1b63994fcebc7e0a8db8970  https://deb.debian.org/debian/pool/main/libs/libsoxr/libsoxr_0.1.3-4.dsc
+b111c15fdc8c029989330ff559184198c161100a59312f5dc19ddeb9b5a15889  https://deb.debian.org/debian/pool/main/libs/libsoxr/libsoxr_0.1.3.orig.tar.xz
+ae691692ccee841407c2fc7ebb2f25908ccd0adb256cf55944c71325cef14e71  https://deb.debian.org/debian/pool/main/libs/libsoxr/libsoxr_0.1.3-4.debian.tar.xz
 54eabe8526f590a52771d99ce8c592d3edd549e98d84ea6649db473d528cc6ec  https://deb.debian.org/debian/pool/main/libt/libtasn1-6/libtasn1-6_4.19.0-2+deb12u1.dsc
 1613f0ac1cf484d6ec0ce3b8c06d56263cc7242f1c23b30d82d23de345a63f7a  https://deb.debian.org/debian/pool/main/libt/libtasn1-6/libtasn1-6_4.19.0.orig.tar.gz
 8410c0c004f3509c218a98b276b3308b9c46f48068e8b1a6d9ebfd61ea9f357a  https://deb.debian.org/debian/pool/main/libt/libtasn1-6/libtasn1-6_4.19.0.orig.tar.gz.asc
@@ -292,6 +299,9 @@ fc80cc7dcb50e11302b417cebd24f2d30a8b987292e77e003267b9100d0f4bcd  https://deb.de
 c05c5d76027d4162d5a29d73eef90076559bde0fa5133b2e0045d82155e1b2af  https://deb.debian.org/debian/pool/main/libt/libtirpc/libtirpc_1.3.3+ds-1.dsc
 facd98473c3a16fe6564c6458ef96ebb84d144345d1171f034fa019424bba027  https://deb.debian.org/debian/pool/main/libt/libtirpc/libtirpc_1.3.3+ds.orig.tar.gz
 fd1865c49e905951a641082981c1dab7f018caea1a5e23af1791728a3320800e  https://deb.debian.org/debian/pool/main/libt/libtirpc/libtirpc_1.3.3+ds-1.debian.tar.xz
+4285486d14795acbc423442e183c976625f7d481ac0ec3a0ec1ff800046310c4  https://deb.debian.org/debian/pool/main/libt/libtool/libtool_2.4.7-7~deb12u1.dsc
+dd637e270439b208907ceead3f163470ed2ce5723ef97ffbda6463c64b57128a  https://deb.debian.org/debian/pool/main/libt/libtool/libtool_2.4.7.orig.tar.xz
+c9e5cb0a64b0d02976bcb02b554a565fbdc5da9aef036ecd66328d6230843dda  https://deb.debian.org/debian/pool/main/libt/libtool/libtool_2.4.7-7~deb12u1.debian.tar.xz
 9b9a9d9d4cd1c2118df8cf5ca0dfb787d89afcd99400d7cd01b4c4e9b0bc1ae5  https://deb.debian.org/debian/pool/main/libu/libunistring/libunistring_1.0-2.dsc
 5bab55b49f75d77ed26b257997e919b693f29fd4a1bc22e0e6e024c246c72741  https://deb.debian.org/debian/pool/main/libu/libunistring/libunistring_1.0.orig.tar.xz
 c1c2ae60eb971593da92e65384a5f1b181717e7b9654854f139f350c6cbe235d  https://deb.debian.org/debian/pool/main/libu/libunistring/libunistring_1.0.orig.tar.xz.asc
@@ -461,6 +471,9 @@ b0cc4a379a7731c3a74c349f6756d85253d83099fd63352cf12407bce4395d19  https://securi
 c373ac82a1afb824819618c12e279ee47b6ac2fa18083b9ef2bb9e8e9e588419  https://deb.debian.org/debian/pool/main/o/opus/opus_1.3.1-3.dsc
 65b58e1e25b2a114157014736a3d9dfeaad8d41be1c8179866f144a2fb44ff9d  https://deb.debian.org/debian/pool/main/o/opus/opus_1.3.1.orig.tar.gz
 f4a145f0d5b9140106396fc0b0c515b1c3abd59f2aa5fb62b36b69886aa411bc  https://deb.debian.org/debian/pool/main/o/opus/opus_1.3.1-3.debian.tar.xz
+19f579ff435f32118ef06dbf022189678146cc86c2341e12aae70232327622ef  https://deb.debian.org/debian/pool/main/o/orc/orc_0.4.33-2.dsc
+844e6d7db8086f793f57618d3d4b68d29d99b16034e71430df3c21cfd3c3542a  https://deb.debian.org/debian/pool/main/o/orc/orc_0.4.33.orig.tar.xz
+fa0dbdfa6708664d2ef7dca8c9d8d663e0bf52c9987c0f895acccbe6e9e1677e  https://deb.debian.org/debian/pool/main/o/orc/orc_0.4.33-2.debian.tar.xz
 b88a483cb9afd5556ea4ac64d5df4543123a53bf0e50d1c01454887220259a89  https://deb.debian.org/debian/pool/main/p/p11-kit/p11-kit_0.24.1-2.dsc
 d8be783efd5cd4ae534cee4132338e3f40f182c3205d23b200094ec85faaaef8  https://deb.debian.org/debian/pool/main/p/p11-kit/p11-kit_0.24.1.orig.tar.xz
 48041a234bac05f70519b0d4727e78a129ea80a51baf92c7d419f80b7cbdf0ab  https://deb.debian.org/debian/pool/main/p/p11-kit/p11-kit_0.24.1.orig.tar.xz.asc
@@ -500,6 +513,10 @@ be3ef726099a4ba55ea55e6f761949e1db52af18f5764ed68675379be69b2a8b  https://deb.de
 784cc01bb041b9aab4e56b061258e44ed4ce810bf94d458f743ff9bfbbea076b  https://deb.debian.org/debian/pool/main/s/shared-mime-info/shared-mime-info_2.2-1.dsc
 418c480019d9865f67f922dfb88de00e9f38bf971205d55cdffab50432919e61  https://deb.debian.org/debian/pool/main/s/shared-mime-info/shared-mime-info_2.2.orig.tar.bz2
 a19c3d13a867c2780dcddd04215b925a7c16c80df0fc2798bef910de6d5cc6a2  https://deb.debian.org/debian/pool/main/s/shared-mime-info/shared-mime-info_2.2-1.debian.tar.xz
+f3c258d56638cd30a7c1d158355df407a906f3069d70e10e9a6ad9b2c8806b06  https://deb.debian.org/debian/pool/main/s/speexdsp/speexdsp_1.2.1-1.dsc
+8c777343e4a6399569c72abc38a95b24db56882c83dbdb6c6424a5f4aeb54d3d  https://deb.debian.org/debian/pool/main/s/speexdsp/speexdsp_1.2.1.orig.tar.gz
+e5796f1492587b8cfcb835b6410701e7273208b04c224b6c73aaf9d06f4cea92  https://deb.debian.org/debian/pool/main/s/speexdsp/speexdsp_1.2.1.orig.tar.gz.asc
+ebf0b8d63d7eb96a31ba30bc2332be21360fd40c9f26e3b5fde995abd2d2e0b1  https://deb.debian.org/debian/pool/main/s/speexdsp/speexdsp_1.2.1-1.debian.tar.xz
 ee3459ae9d00939741c7708fc1b8ce1bde12d8c3fb1dfa005bbbc8651d884e23  https://deb.debian.org/debian/pool/main/s/sqlite3/sqlite3_3.40.1-2+deb12u2.dsc
 a5e95a18d1b59729278860559ded78751b9163ffb5bb906c5cd24c015f71d5fd  https://deb.debian.org/debian/pool/main/s/sqlite3/sqlite3_3.40.1.orig-www.tar.xz
 aaa776260ab4dc976db34aa7891819484c8676b5b2783123ebc6301e2ca5d655  https://deb.debian.org/debian/pool/main/s/sqlite3/sqlite3_3.40.1.orig.tar.xz
@@ -507,6 +524,12 @@ aaa776260ab4dc976db34aa7891819484c8676b5b2783123ebc6301e2ca5d655  https://deb.de
 f2f952ae61fd40f1ef3ee48c8721e23eaaec5396ef5f1b0c2e138d78fade9c6e  https://deb.debian.org/debian/pool/main/s/systemd/systemd_252.39-1~deb12u2.dsc
 08a54a6c4d4cf969fc025eaa8922a55d6bc458100c242510b56c96e7d72af1c5  https://deb.debian.org/debian/pool/main/s/systemd/systemd_252.39.orig.tar.gz
 27c548c678593cbe82e1701fc480bfe56e99b8f8750cbc09e720b6aa4fcbffaf  https://deb.debian.org/debian/pool/main/s/systemd/systemd_252.39-1~deb12u2.debian.tar.xz
+c9620a45e897c786b99890b54c6ea916df2380b6f3260e1e6442a1f8b5066997  https://deb.debian.org/debian/pool/main/t/tcp-wrappers/tcp-wrappers_7.6.q-32.dsc
+9543d7adedf78a6de0b221ccbbd1952e08b5138717f4ade814039bb489a4315d  https://deb.debian.org/debian/pool/main/t/tcp-wrappers/tcp-wrappers_7.6.q.orig.tar.gz
+deec7966808407ddcb11581380c7253c348bd8780da6c9ee17fa9e7a729539fe  https://deb.debian.org/debian/pool/main/t/tcp-wrappers/tcp-wrappers_7.6.q-32.debian.tar.xz
+b94e45b68fc7945567535c0d7ded8b6e5a4dfb0148ee87c513552dbe018c210b  https://deb.debian.org/debian/pool/main/t/tdb/tdb_1.4.8-2.dsc
+8434c9c857d13ce3fa8466f75601f25c3693676b36919f159e0ad6121baf5ce8  https://deb.debian.org/debian/pool/main/t/tdb/tdb_1.4.8.orig.tar.gz
+fca54773405339cf91d4e4f7b14704e52993d58373b3618ff6e6118a2a1c7a6c  https://deb.debian.org/debian/pool/main/t/tdb/tdb_1.4.8-2.debian.tar.xz
 b51c0da55295ac77ff4200d52862200f82bbc24456649534ec14412198801920  https://security.debian.org/debian-security/pool/updates/main/t/tiff/tiff_4.5.0-6+deb12u5.dsc
 638f43d7dea33948d5dee7f39572fc0194d9cc3c74195de9dd26a4388a1f880a  https://security.debian.org/debian-security/pool/updates/main/t/tiff/tiff_4.5.0.orig.tar.bz2
 b67bc210c9eb001332c891f89468a6a9c0e89a62f7b2bf3b548ad8d1149884d0  https://security.debian.org/debian-security/pool/updates/main/t/tiff/tiff_4.5.0-6+deb12u5.debian.tar.xz
