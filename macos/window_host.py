@@ -2,6 +2,7 @@
 """Apply the installed app identity before the profile creates Xpra windows."""
 
 import json
+import os
 from pathlib import Path
 import runpy
 
@@ -36,4 +37,20 @@ if __name__ == "__main__":
     directory = Path(bundle.resourcePath()) / "profile"
     profile = json.loads((directory / "profile.json").read_text(encoding="utf-8"))
     install_window_titles(ClientWindowBase, bundle.objectForInfoDictionaryKey_("CFBundleDisplayName"), profile)
-    runpy.run_path(str(directory / "macos/xpra-renderer.py"), run_name="__main__")
+    media = None
+    endpoint = os.environ.pop("LAOH_MEDIA_DIR", None)
+    if endpoint:
+        import ctypes
+        if not profile.get("nativeMedia"):
+            raise RuntimeError("适配包未声明原生音视频")
+        runtime = Path(__file__).resolve().parents[1]
+        media = ctypes.CDLL(str(runtime / "bin/media.dylib"))
+        media.LAOHMediaStart.argtypes = [ctypes.c_char_p]
+        media.LAOHMediaStop.restype = None
+        if media.LAOHMediaStart(os.fsencode(endpoint)):
+            raise RuntimeError("无法连接原生音视频设备")
+    try:
+        runpy.run_path(str(directory / "macos/xpra-renderer.py"), run_name="__main__")
+    finally:
+        if media:
+            media.LAOHMediaStop()

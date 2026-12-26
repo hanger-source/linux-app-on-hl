@@ -11,6 +11,9 @@
 
 ## 运行时
 
+- 启用 `nativeMedia` 的应用以安装后的 Mac 应用身份申请摄像头和麦克风权限。权限范围包括该应用会话内可访问摄像头或音频服务的子进程。应用可以自行请求采集，已授权后也可以再次使用设备。应用如何保存或传送取得的内容由应用自身决定。
+- 音视频接口仅用本机套接字、管道和共享内存传输数据。音频服务按会话隔离，无网络监听。桥接组件不把音视频内容写入文件或诊断日志。
+
 - 适配包可以携带随应用签名的 Mac 动态库。这些组件以当前用户的权限运行，请核实来源后再安装。
 
 - 启用 GPU 的适配包使用独立的本机会话套接字传递图形命令，并通过共享内存和 Metal 呈现窗口。安装器按清单校验下载的 MoltenVK 软件包，提取动态库及许可。图形助手和窗口组件均以当前用户身份运行。
@@ -32,6 +35,8 @@
 公开报告只需提供复现步骤、脱敏后的错误类别、应用和组件版本、macOS 版本。请勿公开账号、应用数据、剪贴板内容、认证文件、完整用户目录或原始转储。安全问题优先通过仓库的私密漏洞报告渠道提交。如果该渠道不可用，请先向维护者索取私密联系方式，公开讨论中仅说明受影响的组件。
 
 ## English summary
+
+Native media permissions apply to the installed app, including processes in its session that have access to the media endpoints. Once authorized, the app can request capture again and can store or transmit the data it receives. The bridge uses local sockets, pipes and shared memory. It does not save or log media content.
 
 Use trusted applications and profiles. Profile scripts and any bundled Mac libraries run as your macOS user. The guest can access the network and exchange clipboard text and images with macOS. Per-app data directories and private display sockets limit exposure. The Xpra parser thread cannot load its seccomp filter under hl. A profile may use `--no-sandbox` for a helper process. See the [release notes](https://github.com/hanger-source/linux-app-on-hl/releases) for application-specific restrictions.
 

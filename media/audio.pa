@@ -1,0 +1,7 @@
+# Only the protocol socket and its cookie are mounted in the application.
+# These two FIFOs stay private to the sound server and the Mac process.
+load-module module-pipe-sink sink_name=macos_output sink_properties=device.description=Mac_Output file=/run/av/speaker format=s16le rate=48000 channels=2 use_system_clock_for_timing=no
+load-module module-pipe-source source_name=macos_input source_properties=device.description=Mac_Input file=/run/av/mic format=s16le rate=48000 channels=1
+set-default-sink macos_output
+set-default-source macos_input
+load-module module-native-protocol-unix socket=/run/av/pulse/native auth-cookie=/run/av/pulse/cookie

@@ -71,6 +71,10 @@ def package_profiles(directories, output, xpra):
                     or role.lower() in names):
                 raise ValueError("Invalid, reserved or duplicate helper process role")
             names.add(role.lower())
+        if not isinstance(profile.get("nativeMedia", False), bool):
+            raise ValueError("nativeMedia must be a boolean")
+        if profile.get("nativeMedia") and not {"Audio", "AudioIO"}.issubset(roles):
+            raise ValueError("Native media needs the Audio and AudioIO roles")
         access = profile.get("fileAccess", [])
         if (not isinstance(access, list) or
                 any(op not in ("open", "save", "directory", "reveal") for op in access) or

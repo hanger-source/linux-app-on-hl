@@ -3,7 +3,7 @@
   "hyper-linux": {
     "repo": "https://github.com/hanger-source/hyper-linux",
     "base": "8048a96ba0abc7e2f548da684690bf415c99214e",
-    "commit": "9af7c235b8e348826586c8b935edf085b243bc06"
+    "commit": "2f1c0a7880cee148b742a116244e2ee91cf0e472"
   },
   "xpra": {
     "repo": "https://github.com/hanger-source/xpra",

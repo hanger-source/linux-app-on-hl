@@ -9,7 +9,7 @@
 | Linux ELF、系统调用、文件与套接字语义 | [hyper-linux 的 linux-app-on-hl 分支](https://github.com/hanger-source/hyper-linux/tree/linux-app-on-hl) |
 | macOS 进程的命名 | 本仓库的[安装器](installer/install.mjs)负责生成启动入口，适配包负责按角色启动 |
 | 通用窗口、尺寸、焦点、浮层和剪贴板 | [xpra 的 linux-app-on-hl 分支](https://github.com/hanger-source/xpra/tree/linux-app-on-hl) |
-| 在线安装、共享运行库、Mac 入口、原生输入法、通知、文件选择、Finder 和默认浏览器 | 本仓库的 `main` |
+| 在线安装、共享运行库、Mac 入口、原生输入法、音视频、通知、文件选择、Finder 和默认浏览器 | 本仓库的 `main` |
 | 应用适配、支持的包、启动流程和默认名称 | 对应 Release 的独立 `*-profile.tar.gz` 附件 |
 
 [versions.json](versions.json) 记录上游基线、两个 Fork 的准确提交及供应商包。每个 Fork 可独立合入上游变更和维护本地修复。主仓库只在重新验收后更新引用。版本变化要重新构建发布附件，避免替换同一 URL 下的文件。
@@ -56,6 +56,7 @@ python3.14 -B build/release.py --hl ../hyper-linux --xpra ../xpra \
 | `processRoles` | 独立启动的辅助组件名。精确名称 `GPU` 启用原生图形进程和图形库，`Xorg`、`Xpra` 等角色由 hl 启动。每个名称限 1 至 11 个 ASCII 字符，以字母或数字开头，可含 `._+-`，忽略大小写后须唯一。`app` 和 `node` 由安装器提供，不列入此字段 |
 | `files` | 适配包内的相对路径列表，包含 `session.mjs`、`macos/xpra-renderer.py` 及所需脚本和配置 |
 | `fileAccess` | 可选的文件操作列表，按需选用 `open`、`save`、`directory`、`reveal`，省略或空数组表示关闭 |
+| `nativeMedia` | 启用原生音视频。默认关闭。启用时在 `processRoles` 中声明 `Audio` 和 `AudioIO`，由安装器写入摄像头和麦克风用途说明 |
 
 入口和脚本间的通信见 [macos/windows.m](macos/windows.m)。适配脚本通过 `LAOH_RUNTIME`、`LAOH_PROFILE`、`LAOH_DATA_ROOT` 和 `LAOH_APP_NAME` 获取当前环境。程序位于适配目录旁的 `program/`。适配脚本以当前用户身份执行，构建前请审阅全部内容。
 
@@ -96,6 +97,16 @@ hl 为只读共享映射固定内存页时需要在宿主以读写方式打开�
 
 验证时，在独立输入框用 Mac 拼音键入 `n` 后按 Esc，再输入 `nihao` 并用空格选词。确认预编辑能取消、只提交一次“你好”，组词期间的回车不会触发表单提交。还要检查换焦点、快捷键、英文输入和跨屏时的候选位置。Qt、GTK、XIM 和浏览器内嵌编辑器的输入法接入情况需要分别确认。
 
+### 接入摄像头和音频
+
+会话脚本从运行环境的 [share/media/session.mjs](media/session.mjs) 导入 `startMedia`。准备好会话目录和机器标识后调用 `const connect = await startMedia({ root, session, displayProcess, ready, env })`，把 `env` 发给 Mac 窗口进程。窗口完成初始化后、放行 Linux 主程序前执行 `await connect()`。窗口冷启动和音频服务握手分别计时。Mac 主进程正常关闭音频接口时，`AudioIO` 以 0 退出。
+
+应用启动脚本从相同模块导入 `connectMedia`，在组装 hl 的参数和环境变量时调用 `connectMedia({ root, session, args, env })`。应用使用 PulseAudio 或 ALSA 默认设备，录音源为 `macos_input`。只有该源实际进入录音状态时，Mac 才请求麦克风权限。保留 Xpra 自身的音视频转发关闭。
+
+摄像头通过 `--camera` 接入 hl。应用可通过 libudev 枚举 `/dev/video0`，使用单平面 V4L2 的 MMAP 队列获取 NV12、I420、YUYV 或 UYVY。只有 `VIDIOC_STREAMON` 请求设备访问。停流、断开连接或设备中断时释放会话。
+
+调试时按窗口进程 PID 过滤运行环境 `media.dylib` 的 `LAOH media` 调试事件。对比主进程启动、接口就绪、设备请求、首帧或首个音频缓冲区、停止的时间。启动检查与用户实际使用分开，离屏检查不打开输入设备。
+
 ### 接入通知、默认浏览器和原生文件面板
 
 [通知服务](portal/notifications.py)在应用的私有总线上提供 [org.freedesktop.Notifications](https://specifications.freedesktop.org/notification-spec/latest/protocol.html) 和 [org.freedesktop.portal.Notification](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.Notification.html) 版本 1。默认启用，调用 `prepareFiles` 时可传入 `notifications: false`。让 Xpra 两端保留 `--notifications=no`，避免多个服务争用总线名称。
@@ -118,6 +129,8 @@ HTTP 和 HTTPS 的 [GIO 默认处理器](guest/io.github.laoh.Browser.desktop) �
 [文件映射](portal/documents.py)返回 `file:///run/doc/<令牌>/<文件名>`。单个请求最多选择 128 项，会话最多保留 4096 份授权。保存时临时同级文件放在会话目录，使用原子替换的应用跨卷保存时可能失败。文件操作和路径记录的范围见[安全说明](SECURITY.md)。
 
 ## 本地验收
+
+[音视频检查程序](tests/check-guest-media.c)仅供手动调试，不随应用安装。使用 Linux ARM64 头文件编译，链接 `libudev`、`libpulse-simple`、`libpulse` 和 `libasound`，在使用相同 `connectMedia` 挂载的隔离环境中执行。默认只检查设备枚举、映射、回收和静音播放。指定 `--camera` 会实际取 12 帧，指定 `--microphone` 会实际读取约 0.3 秒的声音，均需事先征得使用者同意。验证启动时的权限行为时，保持检查程序关闭。
 
 通知测试通过真实的 Linux 会话总线发送请求，在 Mac 端模拟授权后的操作和关闭回调。验证系统投递时从已安装应用的 Linux 会话发送无敏感内容的通知，保持发送进程运行并订阅操作和关闭信号。可用 `open --env LAOH_TRACE_NOTIFICATIONS=1 /Applications/Relay.app` 启动已退出的 Relay，在应用日志中查看 `Desktop notification` 开头的授权和投递状态。验证完成后正常退出并重新打开应用以关闭诊断。
 

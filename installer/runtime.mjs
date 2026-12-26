@@ -138,6 +138,22 @@ function extractLinux(packages, root, work) {
     const name = path.basename(item.file).split('_')[0];
     if (name === 'base-files') {
       extractDeb(item.file, root, work, ['./usr/share/common-licenses']);
+    } else if (name === 'pulseaudio') {
+      // Start only the private audio server. No desktop autostart, system
+      // service, network protocol or unrelated device discovery modules.
+      const modules = './usr/lib/pulse-16.1+dfsg1/modules/';
+      extractDeb(item.file, root, work, [
+        './usr/bin/pulseaudio', './usr/share/alsa/pulse-alsa.conf',
+        './usr/lib/aarch64-linux-gnu/pulseaudio/libpulsecore-16.1.so',
+        ...['module-pipe-sink', 'module-pipe-source', 'module-native-protocol-unix',
+          'libprotocol-native'].map(file => modules + file + '.so'), './usr/share/doc/pulseaudio/',
+      ]);
+    } else if (name === 'libasound2-plugins') {
+      extractDeb(item.file, root, work, [
+        './usr/lib/aarch64-linux-gnu/alsa-lib/libasound_module_pcm_pulse.so',
+        './usr/lib/aarch64-linux-gnu/alsa-lib/libasound_module_ctl_pulse.so',
+        './usr/share/doc/libasound2-plugins/',
+      ]);
     } else if (name === 'locales-all') {
       const locales = path.join(work, 'locales');
       fs.mkdirSync(locales);
@@ -212,7 +228,7 @@ export async function prepareRuntime(manifest, runtimes, work) {
         saved.archive !== manifest.archive.sha256)
       throw new Error('已有运行目录和此安装器版本冲突，已保留原目录。');
     console.log('复用共享运行环境', manifest.id);
-    for (const program of ['hl', 'windows.dylib', 'notifications.dylib'])
+    for (const program of ['hl', 'windows.dylib', 'notifications.dylib', 'media.dylib'])
       run('/usr/bin/codesign', ['--verify', '--strict', path.join(dest, 'bin', program)]);
     return dest;
   }
@@ -241,7 +257,7 @@ export async function prepareRuntime(manifest, runtimes, work) {
   fs.copyFileSync(path.resolve(process.execPath, '../../LICENSE'), path.join(stage, 'licenses/node.txt'));
   installXpra(stage, xpra.packages, work);
   installGraphics(stage, manifest.moltenVK, work);
-  for (const program of ['node', 'hl', 'hl-gpu', 'windows.dylib', 'notifications.dylib'])
+  for (const program of ['node', 'hl', 'hl-gpu', 'windows.dylib', 'notifications.dylib', 'media.dylib'])
     run('/usr/bin/codesign', ['--verify', '--strict', path.join(stage, 'bin', program)]);
   buildDesktopCaches(stage, work);
   fs.writeFileSync(path.join(stage, marker), JSON.stringify({

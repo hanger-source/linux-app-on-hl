@@ -60,6 +60,12 @@ Apps with the input method bridge follow the current Mac input source. Use the s
 
 The bridge handles focused fields and skips fields marked as password, sensitive or input method disabled. Some embedded web editors and mini programs may omit caret coordinates.
 
+## Camera, microphone and speakers
+
+Apps with native media support follow the Mac's default audio devices and select the default camera at the start of each capture session. Both the runtime and the app profile must support this feature.
+
+Starting the media service, listing devices and playing sound leave the inputs closed. When the Linux app starts a video stream or records audio, macOS may ask for permission under the installed app's name. Manage Camera and Microphone separately in System Settings → Privacy & Security.
+
 ## Opening links in the Mac default browser
 
 Apps using the desktop portal can send HTTP and HTTPS links to the Mac default browser through actions such as “Open in default browser”. Embedded pages and mini programs stay in the app. The browser uses its own sign-in state and history. Runtimes through v0.2.2 lack this interface.

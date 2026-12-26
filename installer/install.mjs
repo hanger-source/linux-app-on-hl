@@ -190,6 +190,10 @@ function assemble(app, plan, program, runtime) {
     CFBundleDevelopmentRegion: 'zh_CN', CFBundleLocalizations: ['zh_CN'], LSMinimumSystemVersion: '27.2',
     NSHighResolutionCapable: true, NSPrincipalClass: 'NSApplication',
   };
+  if (plan.profile.nativeMedia === true) {
+    metadata.NSCameraUsageDescription = `${plan.name} 在视频通话或预览时使用摄像头。`;
+    metadata.NSMicrophoneUsageDescription = `${plan.name} 在录音和音视频通话时使用麦克风。`;
+  }
   execFileSync('/usr/bin/plutil', ['-convert', 'xml1', '-o', info, '-'], { input: JSON.stringify(metadata) });
   fs.linkSync(path.join(runtime, 'runtime.json'), path.join(resources, 'runtime.json'));
   linkFrameworks(runtime, contents);

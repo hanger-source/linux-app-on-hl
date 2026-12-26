@@ -10,7 +10,7 @@
 | hyper-linux | 从 [维护分支](https://github.com/hanger-source/hyper-linux/tree/linux-app-on-hl) 构建 hl | [Apache-2.0](https://github.com/hanger-source/hyper-linux/blob/linux-app-on-hl/LICENSE)，保留上游版权与修改说明 |
 | Xpra 7.0.3 | 安装时从 xpra.org 获取 Mac pkg 和 Linux deb，将 [Fork](https://github.com/hanger-source/xpra/tree/linux-app-on-hl) 的修改版 Python 源文件装入匹配位置 | [GPL-2.0-or-later](https://github.com/hanger-source/xpra/blob/linux-app-on-hl/COPYING)，相关文件保留原有声明。与其结合的分发必须继续满足适用的 GPL 条件 |
 | Xorg dummy | Debian 的 xf86-video-dummy 0.4.0，应用来自 Xpra 的 Constant DPI 和 Disconnect 补丁 | 见驱动源码中的 COPYING 和 [Xpra 打包目录](https://github.com/hanger-source/xpra/tree/linux-app-on-hl/packaging/debian/xserver-xorg-video-dummy) |
-| Debian Bookworm ARM64 | Xorg、glibc、Python、Fcitx5、libime、字体和其他运行库 | 各软件包的版权信息位于运行环境的 `root/usr/share/doc/<包名>/copyright`，通用许可文本在 `root/usr/share/common-licenses/` |
+| Debian Bookworm ARM64 | Xorg、glibc、Python、Fcitx5、libime、PulseAudio、ALSA 的 Pulse 插件、字体和其他运行库 | 各软件包的版权信息位于运行环境的 `root/usr/share/doc/<包名>/copyright`，通用许可文本在 `root/usr/share/common-licenses/` |
 | Node.js | 从 [nodejs.org](https://nodejs.org/en/download/archive/v22.22.3) 下载官方 Darwin ARM64 发行包 | 随发行包的 LICENSE 安装在运行环境的 `licenses/node.txt`，包含相关第三方声明 |
 | 用户提供的 Linux 应用 | 从应用官方渠道取得，在本机提取 | 应用及其图标由各自权利人授权。本项目不分发应用本体或图标，也不授予商标使用权 |
 

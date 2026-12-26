@@ -91,6 +91,29 @@ def notification_client(runtime):
     sign(lib)
 
 
+def media_client(runtime, hl, work):
+    dest = runtime / "share/media"
+    dest.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(ROOT / "media/session.mjs", dest / "session.mjs")
+    # The Mac owns the open camera and receives Linux ioctl structures.
+    # Only this freestanding object uses the guest's arm64 type layouts.
+    include = work / "headers/usr/include"
+    uapi = work / "v4l2.o"
+    run("xcrun", "clang", "-arch", "arm64", "-mmacosx-version-min=27.2",
+        "-std=gnu11", "-ffreestanding", "-nostdlibinc", "-U__nonnull",
+        "-isystem", include / "aarch64-linux-gnu", "-isystem", include,
+        "-iquote", hl / "src", "-O2", "-Wall", "-Wextra", "-Werror",
+        "-c", ROOT / "media/v4l2.c", "-o", uapi)
+    lib = runtime / "bin/media.dylib"
+    run(*FLAGS, "-dynamiclib", "-framework", "AVFoundation", "-framework", "CoreMedia",
+        "-framework", "CoreVideo", "-framework", "CoreAudio", "-framework", "AudioToolbox",
+        "-framework", "Accelerate", "-iquote", hl / "src", ROOT / "media/host.m",
+        ROOT / "media/audio.m", ROOT / "media/camera.m", ROOT / "media/pixels.c", uapi,
+        "-Wl,-install_name,@rpath/media.dylib",
+        "-o", lib)
+    sign(lib)
+
+
 def macos(runtime, mac_package, work):
     # The Apple package is unpacked only for linking. The installer obtains
     # the same unmodified, signed package from the publisher.
@@ -100,6 +123,7 @@ def macos(runtime, mac_package, work):
     frameworks = package / "base.pkg/Payload/Applications/Xpra.app/Contents/Frameworks"
     input_client(runtime)
     notification_client(runtime)
+    media_client(runtime, work / "hyper-linux", work)
     window_client(runtime, frameworks)
 
 
